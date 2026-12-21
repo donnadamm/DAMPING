@@ -15,9 +15,7 @@ class _SplashScreenState extends State<SplashScreen>
   late final Animation<double> _scaleAnimation;
   Timer? _navigationTimer;
 
-  static const Color _skyBlueTop = Color(0xFF5CA4F6);
-  static const Color _primaryBlueBottom = Color(0xFF246BCE);
-  static const Color _titleNavy = Color(0xFF0D2B5B);
+  static const Color _titleNavy = Color(0xFF0A3977);
 
   @override
   void initState() {
@@ -25,21 +23,21 @@ class _SplashScreenState extends State<SplashScreen>
 
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 900),
+      duration: const Duration(milliseconds: 800),
     );
 
     _fadeAnimation = CurvedAnimation(
       parent: _controller,
-      curve: Curves.easeIn,
+      curve: Curves.easeOut,
     );
 
     _scaleAnimation = Tween<double>(
-      begin: 0.90,
+      begin: 0.92,
       end: 1.0,
     ).animate(
       CurvedAnimation(
         parent: _controller,
-        curve: Curves.easeOutBack,
+        curve: Curves.easeOutCubic,
       ),
     );
 
@@ -64,48 +62,68 @@ class _SplashScreenState extends State<SplashScreen>
       body: SizedBox.expand(
         child: Stack(
           children: [
-            // 1. Latar belakang LinearGradient vertikal
+            // 1. Base gradasi biru lembut dengan cahaya menyebar di tengah
             const DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                   colors: [
-                    _skyBlueTop,
-                    _primaryBlueBottom,
+                    Color(0xFF4794F2),
+                    Color(0xFF69AEFA),
+                    Color(0xFF3E8CEE),
+                    Color(0xFF2874E6),
                   ],
+                  stops: [0.0, 0.35, 0.70, 1.0],
                 ),
               ),
               child: SizedBox.expand(),
             ),
 
-            // 2. Aksen lengkungan halus transparan di sisi kanan atas
+            // 2. Soft Radial Light di area tengah (tanpa batas lingkaran kaku)
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: RadialGradient(
+                  center: Alignment(0.0, -0.18),
+                  radius: 0.85,
+                  colors: [
+                    Color(0xAAE6F3FF),
+                    Color(0x44A9D4FF),
+                    Colors.transparent,
+                  ],
+                  stops: [0.0, 0.50, 1.0],
+                ),
+              ),
+              child: SizedBox.expand(),
+            ),
+
+            // 3. Aksen lengkungan halus transparan di sisi kanan atas
             const Positioned(
               top: 0,
               right: 0,
               left: 0,
-              height: 220,
+              height: 280,
               child: IgnorePointer(
                 child: CustomPaint(
-                  painter: _TopRightArcPainter(),
+                  painter: _TopSoftCloudPainter(),
                 ),
               ),
             ),
 
-            // 3. Gelombang lembut berlapis semi-transparan di bagian bawah
+            // 4. Gelombang bawah lembut berlapis & saling menyilang
             const Positioned(
               left: 0,
               right: 0,
               bottom: 0,
-              height: 210,
+              height: 280,
               child: IgnorePointer(
                 child: CustomPaint(
-                  painter: _BottomWavePainter(),
+                  painter: _SoftBottomWavePainter(),
                 ),
               ),
             ),
 
-            // 4. Konten utama (Logo, Judul, Subjudul, Tagline)
+            // 5. Konten Utama
             SafeArea(
               child: Center(
                 child: SingleChildScrollView(
@@ -119,72 +137,68 @@ class _SplashScreenState extends State<SplashScreen>
                         mainAxisAlignment: MainAxisAlignment.center,
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          // Logo Utama DAMPING (130x130 px)
+                          // Logo tanpa lingkaran pembungkus kaku
                           Image.asset(
                             'assets/android_fg.png',
-                            width: 130,
-                            height: 130,
+                            width: 190,
+                            height: 190,
                             fit: BoxFit.contain,
                             errorBuilder: (context, error, stackTrace) {
-                              return Container(
-                                width: 130,
-                                height: 130,
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: 0.2),
-                                  shape: BoxShape.circle,
-                                ),
-                                child: const Icon(
-                                  Icons.school_rounded,
-                                  size: 72,
-                                  color: Colors.white,
-                                ),
+                              return const Icon(
+                                Icons.school_rounded,
+                                size: 110,
+                                color: Colors.white,
                               );
                             },
                           ),
 
-                          const SizedBox(height: 16),
+                          const SizedBox(height: 10),
 
-                          // a) Judul: DAMPING
+                          // Judul: DAMPING
                           const Text(
                             'DAMPING',
                             textAlign: TextAlign.center,
                             style: TextStyle(
-                              fontSize: 36,
+                              fontSize: 40,
                               fontWeight: FontWeight.w800,
-                              letterSpacing: 2.5,
+                              letterSpacing: 1.8,
                               color: _titleNavy,
                             ),
                           ),
 
-                          const SizedBox(height: 10),
+                          const SizedBox(height: 8),
 
-                          // b) Subjudul (2 baris rapi dengan Padding horizontal)
+                          // Subjudul lembut
                           Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
                             child: Text(
                               'Digitalisasi Administrasi Monitoring\ndan Pendampingan',
                               textAlign: TextAlign.center,
                               style: TextStyle(
-                                fontSize: 15.5,
+                                fontSize: 16,
                                 fontWeight: FontWeight.w500,
-                                color: Colors.white.withValues(alpha: 0.95),
-                                height: 1.45,
+                                color: Colors.white.withValues(alpha: 0.94),
+                                height: 1.4,
                               ),
                             ),
                           ),
 
-                          // c) Tagline
                           const SizedBox(height: 28),
+
+                          // Tagline
                           const Text(
                             'Catat. Pantau. Dampingi.',
                             textAlign: TextAlign.center,
                             style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w600,
-                              letterSpacing: 0.5,
+                              fontSize: 15.5,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 0.4,
                               color: Colors.white,
                             ),
                           ),
+
+                          // Dorong sedikit ke atas agar seimbang dengan ombak bawah
+                          const SizedBox(height: 48),
                         ],
                       ),
                     ),
@@ -199,121 +213,102 @@ class _SplashScreenState extends State<SplashScreen>
   }
 }
 
-/// Aksen lengkungan halus semi-transparan di sisi kanan atas.
-class _TopRightArcPainter extends CustomPainter {
-  const _TopRightArcPainter();
+class _TopSoftCloudPainter extends CustomPainter {
+  const _TopSoftCloudPainter();
 
   @override
   void paint(Canvas canvas, Size size) {
-    final outerArc = Paint()
-      ..color = Colors.white.withValues(alpha: 0.10)
+    final paint = Paint()
+      ..color = Colors.white.withValues(alpha: 0.14)
       ..style = PaintingStyle.fill;
 
-    final innerArc = Paint()
-      ..color = Colors.white.withValues(alpha: 0.12)
-      ..style = PaintingStyle.fill;
-
-    final pathOuter = Path()
-      ..moveTo(size.width * 0.42, 0)
+    final path = Path()
+      ..moveTo(size.width * 0.65, size.height * 0.52)
       ..quadraticBezierTo(
-        size.width * 0.58,
-        size.height * 0.72,
+        size.width * 0.72,
+        size.height * 0.30,
         size.width,
-        size.height * 0.85,
+        size.height * 0.28,
       )
-      ..lineTo(size.width, 0)
+      ..lineTo(size.width, size.height * 0.72)
+      ..quadraticBezierTo(
+        size.width * 0.78,
+        size.height * 0.70,
+        size.width * 0.65,
+        size.height * 0.52,
+      )
       ..close();
 
-    final pathInner = Path()
-      ..moveTo(size.width * 0.62, 0)
-      ..quadraticBezierTo(
-        size.width * 0.74,
-        size.height * 0.45,
-        size.width,
-        size.height * 0.54,
-      )
-      ..lineTo(size.width, 0)
-      ..close();
-
-    canvas.drawPath(pathOuter, outerArc);
-    canvas.drawPath(pathInner, innerArc);
+    canvas.drawPath(path, paint);
   }
 
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
-/// Gelombang lembut berlapis semi-transparan putih di bagian bawah layar.
-class _BottomWavePainter extends CustomPainter {
-  const _BottomWavePainter();
+class _SoftBottomWavePainter extends CustomPainter {
+  const _SoftBottomWavePainter();
 
   @override
   void paint(Canvas canvas, Size size) {
-    final backWave = Paint()
-      ..color = Colors.white.withValues(alpha: 0.12)
+    final wave1 = Paint()
+      ..color = const Color(0xFFB3DAFF).withValues(alpha: 0.28)
       ..style = PaintingStyle.fill;
 
-    final middleWave = Paint()
-      ..color = Colors.white.withValues(alpha: 0.12)
+    final wave2 = Paint()
+      ..color = const Color(0xFF91C7FF).withValues(alpha: 0.25)
       ..style = PaintingStyle.fill;
 
-    final frontWave = Paint()
-      ..color = Colors.white.withValues(alpha: 0.14)
+    final wave3 = Paint()
+      ..color = const Color(0xFF69AEFF).withValues(alpha: 0.20)
       ..style = PaintingStyle.fill;
 
-    final backPath = Path()
-      ..moveTo(0, size.height * 0.30)
-      ..cubicTo(
-        size.width * 0.25,
-        size.height * 0.08,
-        size.width * 0.52,
-        size.height * 0.62,
-        size.width * 0.78,
-        size.height * 0.42,
-      )
-      ..cubicTo(
-        size.width * 0.90,
-        size.height * 0.32,
-        size.width * 0.96,
-        size.height * 0.26,
-        size.width,
-        size.height * 0.30,
-      )
-      ..lineTo(size.width, size.height)
-      ..lineTo(0, size.height)
-      ..close();
-
-    final middlePath = Path()
-      ..moveTo(0, size.height * 0.56)
+    // Gelombang besar dari kiri melengkung ke kanan bawah
+    final path1 = Path()
+      ..moveTo(0, size.height * 0.18)
       ..cubicTo(
         size.width * 0.28,
-        size.height * 0.80,
+        size.height * 0.10,
         size.width * 0.55,
-        size.height * 0.36,
+        size.height * 0.55,
         size.width,
-        size.height * 0.52,
+        size.height * 0.76,
       )
       ..lineTo(size.width, size.height)
       ..lineTo(0, size.height)
       ..close();
 
-    final frontPath = Path()
-      ..moveTo(0, size.height * 0.74)
+    // Gelombang besar dari kanan melengkung ke kiri bawah (menyilang)
+    final path2 = Path()
+      ..moveTo(0, size.height * 0.70)
       ..cubicTo(
-        size.width * 0.30,
-        size.height * 0.60,
-        size.width * 0.66,
-        size.height * 0.92,
+        size.width * 0.42,
+        size.height * 0.65,
+        size.width * 0.70,
+        size.height * 0.16,
         size.width,
-        size.height * 0.68,
+        size.height * 0.34,
       )
       ..lineTo(size.width, size.height)
       ..lineTo(0, size.height)
       ..close();
 
-    canvas.drawPath(backPath, backWave);
-    canvas.drawPath(middlePath, middleWave);
-    canvas.drawPath(frontPath, frontWave);
+    // Lapisan dasar lembut
+    final path3 = Path()
+      ..moveTo(0, size.height * 0.52)
+      ..quadraticBezierTo(
+        size.width * 0.48,
+        size.height * 0.96,
+        size.width,
+        size.height * 0.48,
+      )
+      ..lineTo(size.width, size.height)
+      ..lineTo(0, size.height)
+      ..close();
+
+    canvas.drawPath(path1, wave1);
+    canvas.drawPath(path2, wave2);
+    canvas.drawPath(path3, wave3);
   }
 
   @override

@@ -193,7 +193,7 @@ class _RegisterGuruScreenState extends State<RegisterGuruScreen> {
 
   String _selectedJabatan = 'Guru Mata Pelajaran';
   int? _selectedClassId;
-  List<Map<String, Object?>> _classes = [];
+  List<Map<String, dynamic>> _classes = [];
 
   bool _isSaving = false;
   bool _obscurePassword = true;
@@ -317,14 +317,12 @@ class _RegisterGuruScreenState extends State<RegisterGuruScreen> {
             _buildLabel('Nama Lengkap *'),
             _buildField(
               controller: _namaController,
-              icon: Icons.person_outline,
               hint: 'Contoh: Budi Santoso, S.Pd',
             ),
             const SizedBox(height: 16),
             _buildLabel('NIP / NUPTK *'),
             _buildField(
               controller: _nipController,
-              icon: Icons.badge_outlined,
               hint: 'Masukkan NIP atau NUPTK',
               keyboardType: TextInputType.number,
             ),
@@ -333,9 +331,7 @@ class _RegisterGuruScreenState extends State<RegisterGuruScreen> {
             DropdownButtonFormField<String>(
               initialValue: _selectedJabatan,
               isExpanded: true,
-              decoration: const InputDecoration(
-                prefixIcon: Icon(Icons.work_outline, color: Color(0xFF246BCE)),
-              ),
+              decoration: const InputDecoration(),
               items: _jabatanList
                   .map((j) => DropdownMenuItem(value: j, child: Text(j)))
                   .toList(),
@@ -348,9 +344,7 @@ class _RegisterGuruScreenState extends State<RegisterGuruScreen> {
             DropdownButtonFormField<int?>(
               initialValue: _selectedClassId,
               isExpanded: true,
-              decoration: const InputDecoration(
-                prefixIcon: Icon(Icons.class_outlined, color: Color(0xFF246BCE)),
-              ),
+              decoration: const InputDecoration(),
               hint: const Text('Pilih kelas (jika wali kelas)'),
               items: [
                 const DropdownMenuItem<int?>(
@@ -370,7 +364,6 @@ class _RegisterGuruScreenState extends State<RegisterGuruScreen> {
             _buildLabel('Nomor HP *'),
             _buildField(
               controller: _hpController,
-              icon: Icons.phone_outlined,
               hint: 'Contoh: 081234567890',
               keyboardType: TextInputType.phone,
             ),
@@ -378,7 +371,6 @@ class _RegisterGuruScreenState extends State<RegisterGuruScreen> {
             _buildLabel('Password *'),
             _buildField(
               controller: _passwordController,
-              icon: Icons.lock_outline,
               hint: 'Minimal 6 karakter',
               obscureText: _obscurePassword,
               suffixIcon: IconButton(
@@ -395,7 +387,6 @@ class _RegisterGuruScreenState extends State<RegisterGuruScreen> {
             _buildLabel('Konfirmasi Password *'),
             _buildField(
               controller: _confirmController,
-              icon: Icons.lock_outline,
               hint: 'Ulangi password',
               obscureText: _obscureConfirm,
               suffixIcon: IconButton(
@@ -447,8 +438,8 @@ class _RegisterParentScreenState extends State<RegisterParentScreen> {
   final _confirmController = TextEditingController();
 
   String _hubungan = 'Ibu';
-  List<Map<String, Object?>> _classes = [];
-  List<Map<String, Object?>> _students = [];
+  List<Map<String, dynamic>> _classes = [];
+  List<Map<String, dynamic>> _students = [];
   int? _selectedClassId;
   int? _selectedStudentId;
 
@@ -490,7 +481,8 @@ class _RegisterParentScreenState extends State<RegisterParentScreen> {
     setState(() {
       _selectedClassId = classId;
       _students = students;
-      if (!_students.any((s) => (s['id'] as num?)?.toInt() == _selectedStudentId)) {
+      if (!_students
+          .any((s) => (s['id'] as num?)?.toInt() == _selectedStudentId)) {
         _selectedStudentId = null;
       }
     });
@@ -617,17 +609,13 @@ class _RegisterParentScreenState extends State<RegisterParentScreen> {
                   _buildLabel('Nama Lengkap Orang Tua / Wali *'),
                   _buildField(
                     controller: _namaController,
-                    icon: Icons.person_outline,
                     hint: 'Masukkan nama lengkap',
                   ),
                   const SizedBox(height: 16),
                   _buildLabel('Hubungan dengan Siswa *'),
                   DropdownButtonFormField<String>(
                     initialValue: _hubungan,
-                    decoration: const InputDecoration(
-                      prefixIcon:
-                          Icon(Icons.family_restroom, color: Color(0xFF246BCE)),
-                    ),
+                    decoration: const InputDecoration(),
                     items: _hubunganList
                         .map((h) => DropdownMenuItem(value: h, child: Text(h)))
                         .toList(),
@@ -639,7 +627,6 @@ class _RegisterParentScreenState extends State<RegisterParentScreen> {
                   _buildLabel('Nomor HP *'),
                   _buildField(
                     controller: _hpController,
-                    icon: Icons.phone_outlined,
                     hint: '081xxxxxxxxxx',
                     keyboardType: TextInputType.phone,
                   ),
@@ -662,7 +649,6 @@ class _RegisterParentScreenState extends State<RegisterParentScreen> {
                       Expanded(
                         child: _buildField(
                           controller: _nisController,
-                          icon: Icons.badge_outlined,
                           hint: 'Masukkan NIS anak',
                         ),
                       ),
@@ -694,10 +680,7 @@ class _RegisterParentScreenState extends State<RegisterParentScreen> {
                   DropdownButtonFormField<int?>(
                     initialValue: _selectedClassId,
                     isExpanded: true,
-                    decoration: const InputDecoration(
-                      prefixIcon:
-                          Icon(Icons.class_outlined, color: Color(0xFF246BCE)),
-                    ),
+                    decoration: const InputDecoration(),
                     hint: const Text('Semua Kelas'),
                     items: [
                       const DropdownMenuItem<int?>(
@@ -722,10 +705,7 @@ class _RegisterParentScreenState extends State<RegisterParentScreen> {
                         ? _selectedStudentId
                         : null,
                     isExpanded: true,
-                    decoration: const InputDecoration(
-                      prefixIcon:
-                          Icon(Icons.person_search, color: Color(0xFF246BCE)),
-                    ),
+                    decoration: const InputDecoration(),
                     hint: const Text('Pilih nama anak'),
                     items: _students.map((s) {
                       final id = (s['id'] as num?)?.toInt();
@@ -766,7 +746,6 @@ class _RegisterParentScreenState extends State<RegisterParentScreen> {
                   _buildLabel('Password *'),
                   _buildField(
                     controller: _passwordController,
-                    icon: Icons.lock_outline,
                     hint: 'Minimal 6 karakter',
                     obscureText: _obscurePassword,
                     suffixIcon: IconButton(
@@ -783,7 +762,6 @@ class _RegisterParentScreenState extends State<RegisterParentScreen> {
                   _buildLabel('Konfirmasi Password *'),
                   _buildField(
                     controller: _confirmController,
-                    icon: Icons.lock_outline,
                     hint: 'Ulangi password',
                     obscureText: _obscureConfirm,
                     suffixIcon: IconButton(
@@ -837,7 +815,6 @@ Widget _buildLabel(String text) {
 
 Widget _buildField({
   required TextEditingController controller,
-  required IconData icon,
   required String hint,
   TextInputType keyboardType = TextInputType.text,
   bool obscureText = false,
@@ -849,7 +826,6 @@ Widget _buildField({
     obscureText: obscureText,
     decoration: InputDecoration(
       hintText: hint,
-      prefixIcon: Icon(icon, color: const Color(0xFF246BCE)),
       suffixIcon: suffixIcon,
     ),
   );
