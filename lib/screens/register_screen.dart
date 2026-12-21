@@ -1,9 +1,5 @@
-import 'dart:convert';
-
-import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
-
-import '../services/local_database.dart';
+import '../services/auth_service.dart';
 
 // ==========================================
 // 1. HALAMAN PILIH JENIS AKUN
@@ -20,7 +16,7 @@ class RegisterTypeScreen extends StatelessWidget {
           'Pilih Jenis Akun',
           style: TextStyle(fontWeight: FontWeight.w600),
         ),
-        backgroundColor: const Color(0xFF2C7DEB),
+        backgroundColor: const Color(0xFF246BCE),
         foregroundColor: Colors.white,
         elevation: 0,
       ),
@@ -52,75 +48,49 @@ class RegisterTypeScreen extends StatelessWidget {
           ),
           SafeArea(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  minHeight: MediaQuery.of(context).size.height - 150,
-                ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const Icon(
-                      Icons.app_registration_rounded,
-                      size: 80,
-                      color: Color(0xFF2C7DEB),
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const SizedBox(height: 16),
+                  const Icon(
+                    Icons.app_registration_rounded,
+                    size: 76,
+                    color: Color(0xFF246BCE),
+                  ),
+                  const SizedBox(height: 16),
+                  const Text(
+                    'Daftar Sebagai',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.w900,
+                      color: Color(0xFF0D2B5B),
                     ),
-                    const SizedBox(height: 20),
-                    const Text(
-                      'Daftar Sebagai',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.w900,
-                        color: Color(0xFF0C356A),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    const Text(
-                      'Pilih jenis akun yang sesuai dengan peran Anda di sekolah.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: Colors.black54, fontSize: 14),
-                    ),
-                    const SizedBox(height: 40),
-
-                    // Pilihan Orang Tua
-                    _buildRoleCard(
-                      context,
-                      title: 'Orang Tua / Wali',
-                      subtitle: 'Pantau pelanggaran dan informasi anak',
-                      icon: Icons.family_restroom,
-                      isParent: true,
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => const RegisterParentScreen(),
-                          ),
-                        );
-                      },
-                    ),
-                    const SizedBox(height: 16),
-
-                    // Pilihan Guru
-                    _buildRoleCard(
-                      context,
-                      title: 'Guru / Staf',
-                      subtitle: 'Catat dan kelola pelanggaran siswa',
-                      icon: Icons.school,
-                      isParent: false,
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => const RegisterGuruScreen(),
-                          ),
-                        );
-                      },
-                    ),
-                    const SizedBox(height: 40),
-                  ],
-                ),
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Pilih jenis akun yang sesuai dengan peran Anda di sekolah.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Colors.black54, fontSize: 14),
+                  ),
+                  const SizedBox(height: 36),
+                  _buildRoleCard(
+                    title: 'Orang Tua / Wali',
+                    subtitle: 'Pantau pelanggaran dan informasi anak',
+                    icon: Icons.family_restroom,
+                    isParent: true,
+                    onTap: () => Navigator.pushNamed(context, '/register_parent'),
+                  ),
+                  const SizedBox(height: 16),
+                  _buildRoleCard(
+                    title: 'Guru / Staf',
+                    subtitle: 'Catat, pantau, dan kelola pembinaan siswa',
+                    icon: Icons.school,
+                    isParent: false,
+                    onTap: () => Navigator.pushNamed(context, '/register_guru'),
+                  ),
+                ],
               ),
             ),
           ),
@@ -129,16 +99,15 @@ class RegisterTypeScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildRoleCard(
-    BuildContext context, {
+  Widget _buildRoleCard({
     required String title,
     required String subtitle,
     required IconData icon,
     required bool isParent,
     required VoidCallback onTap,
   }) {
-    const blue = Color(0xFF2C7DEB);
-    final foreground = isParent ? const Color(0xFF0C356A) : Colors.white;
+    const blue = Color(0xFF246BCE);
+    final foreground = isParent ? const Color(0xFF0D2B5B) : Colors.white;
 
     return InkWell(
       onTap: onTap,
@@ -151,7 +120,7 @@ class RegisterTypeScreen extends StatelessWidget {
           border: isParent ? Border.all(color: blue, width: 1.5) : null,
           boxShadow: [
             BoxShadow(
-              color: blue.withValues(alpha: isParent ? 0.1 : 0.3),
+              color: blue.withValues(alpha: isParent ? 0.1 : 0.25),
               blurRadius: 10,
               offset: const Offset(0, 4),
             ),
@@ -167,11 +136,7 @@ class RegisterTypeScreen extends StatelessWidget {
                     : Colors.white.withValues(alpha: 0.2),
                 shape: BoxShape.circle,
               ),
-              child: Icon(
-                icon,
-                color: isParent ? blue : Colors.white,
-                size: 28,
-              ),
+              child: Icon(icon, color: isParent ? blue : Colors.white, size: 28),
             ),
             const SizedBox(width: 16),
             Expanded(
@@ -210,7 +175,7 @@ class RegisterTypeScreen extends StatelessWidget {
 }
 
 // ==========================================
-// 2. HALAMAN REGISTRASI GURU
+// 2. HALAMAN DAFTAR AKUN GURU / STAF
 // ==========================================
 class RegisterGuruScreen extends StatefulWidget {
   const RegisterGuruScreen({super.key});
@@ -221,20 +186,47 @@ class RegisterGuruScreen extends StatefulWidget {
 
 class _RegisterGuruScreenState extends State<RegisterGuruScreen> {
   final _namaController = TextEditingController();
+  final _nipController = TextEditingController();
   final _hpController = TextEditingController();
   final _passwordController = TextEditingController();
+  final _confirmController = TextEditingController();
+
+  String _selectedJabatan = 'Guru Mata Pelajaran';
+  int? _selectedClassId;
+  List<Map<String, Object?>> _classes = [];
 
   bool _isSaving = false;
   bool _obscurePassword = true;
+  bool _obscureConfirm = true;
 
-  static const Color primaryBlue = Color(0xFF2C7DEB);
-  static const Color headingBlue = Color(0xFF0C356A);
+  static const Color _headingBlue = Color(0xFF0D2B5B);
+  static const List<String> _jabatanList = [
+    'Guru Mata Pelajaran',
+    'Wali Kelas',
+    'Guru BK',
+    'Staf Kesiswaan',
+    'Wakil Kepala Sekolah',
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadClasses();
+  }
+
+  Future<void> _loadClasses() async {
+    final data = await AuthService.instance.getClasses();
+    if (!mounted) return;
+    setState(() => _classes = data);
+  }
 
   @override
   void dispose() {
     _namaController.dispose();
+    _nipController.dispose();
     _hpController.dispose();
     _passwordController.dispose();
+    _confirmController.dispose();
     super.dispose();
   }
 
@@ -242,56 +234,69 @@ class _RegisterGuruScreenState extends State<RegisterGuruScreen> {
     if (_isSaving) return;
 
     final nama = _namaController.text.trim();
+    final nip = _nipController.text.trim();
     final hp = _hpController.text.trim();
     final password = _passwordController.text;
+    final confirm = _confirmController.text;
 
-    final validation = _validateAccount(nama, hp, password);
-    if (validation != null) {
-      _showMessage(validation, isError: true);
+    if (nama.isEmpty || nip.isEmpty || hp.isEmpty || password.isEmpty) {
+      _showMsg('Nama, NIP/NUPTK, Nomor HP, dan Password wajib diisi.',
+          isError: true);
+      return;
+    }
+    if (password.length < 6) {
+      _showMsg('Password minimal 6 karakter.', isError: true);
+      return;
+    }
+    if (password != confirm) {
+      _showMsg('Konfirmasi password tidak cocok.', isError: true);
       return;
     }
 
-    setState(() => _isSaving = true);
-
-    try {
-      final db = await LocalDatabase.instance.database;
-
-      final existing = await db.query(
-        'users',
-        columns: ['id'],
-        where: 'phone = ?',
-        whereArgs: [hp],
-        limit: 1,
+    String positionLabel = _selectedJabatan;
+    if (_selectedClassId != null) {
+      final cls = _classes.firstWhere(
+        (c) => (c['id'] as num?)?.toInt() == _selectedClassId,
+        orElse: () => {},
       );
+      if (cls.isNotEmpty) {
+        positionLabel = '$_selectedJabatan - ${cls['name']}';
+      }
+    }
 
-      if (existing.isNotEmpty) {
-        _showMessage('Nomor HP sudah terdaftar.', isError: true);
+    setState(() => _isSaving = true);
+    try {
+      final error = await AuthService.instance.registerGuru(
+        name: nama,
+        nipOrNuptk: nip,
+        position: positionLabel,
+        classId: _selectedClassId,
+        phone: hp,
+        password: password,
+      );
+      if (!mounted) return;
+      if (error != null) {
+        _showMsg(error, isError: true);
         return;
       }
-
-      await LocalDatabase.instance.insert('users', {
-        'name': nama,
-        'phone': hp,
-        'password_hash': _hashPassword(password),
-        'role': 'guru',
-        'is_active': 1,
-        'created_at': DateTime.now().toIso8601String(),
-      });
-
-      if (!mounted) return;
-
       await _showSuccessDialog(
-        'Akun berhasil dibuat. Silakan login menggunakan nomor HP dan password yang didaftarkan.',
+        context,
+        'Akun Guru/Staf berhasil dibuat. Silakan login menggunakan nomor HP dan password Anda.',
       );
     } catch (e) {
-      if (!mounted) return;
-      _showMessage(
-        'Pendaftaran gagal. Periksa data dan database: $e',
-        isError: true,
-      );
+      if (mounted) _showMsg('Pendaftaran gagal: $e', isError: true);
     } finally {
       if (mounted) setState(() => _isSaving = false);
     }
+  }
+
+  void _showMsg(String msg, {bool isError = false}) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(msg),
+        backgroundColor: isError ? Colors.redAccent : Colors.green,
+      ),
+    );
   }
 
   @override
@@ -299,38 +304,86 @@ class _RegisterGuruScreenState extends State<RegisterGuruScreen> {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        title: const Text('Daftar Akun Guru'),
+        title: const Text('Daftar Akun Guru / Staf'),
         backgroundColor: Colors.white,
-        foregroundColor: headingBlue,
+        foregroundColor: _headingBlue,
         elevation: 0,
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _buildTextField(
+            _buildLabel('Nama Lengkap *'),
+            _buildField(
               controller: _namaController,
               icon: Icons.person_outline,
-              hint: 'Nama Lengkap',
+              hint: 'Contoh: Budi Santoso, S.Pd',
             ),
             const SizedBox(height: 16),
-            _buildTextField(
+            _buildLabel('NIP / NUPTK *'),
+            _buildField(
+              controller: _nipController,
+              icon: Icons.badge_outlined,
+              hint: 'Masukkan NIP atau NUPTK',
+              keyboardType: TextInputType.number,
+            ),
+            const SizedBox(height: 16),
+            _buildLabel('Jabatan *'),
+            DropdownButtonFormField<String>(
+              initialValue: _selectedJabatan,
+              isExpanded: true,
+              decoration: const InputDecoration(
+                prefixIcon: Icon(Icons.work_outline, color: Color(0xFF246BCE)),
+              ),
+              items: _jabatanList
+                  .map((j) => DropdownMenuItem(value: j, child: Text(j)))
+                  .toList(),
+              onChanged: (v) {
+                if (v != null) setState(() => _selectedJabatan = v);
+              },
+            ),
+            const SizedBox(height: 16),
+            _buildLabel('Kelas Wali (Opsional)'),
+            DropdownButtonFormField<int?>(
+              initialValue: _selectedClassId,
+              isExpanded: true,
+              decoration: const InputDecoration(
+                prefixIcon: Icon(Icons.class_outlined, color: Color(0xFF246BCE)),
+              ),
+              hint: const Text('Pilih kelas (jika wali kelas)'),
+              items: [
+                const DropdownMenuItem<int?>(
+                  value: null,
+                  child: Text('Bukan Wali Kelas / Semua Kelas'),
+                ),
+                ..._classes.map(
+                  (c) => DropdownMenuItem<int?>(
+                    value: (c['id'] as num?)?.toInt(),
+                    child: Text((c['name'] ?? '-').toString()),
+                  ),
+                ),
+              ],
+              onChanged: (v) => setState(() => _selectedClassId = v),
+            ),
+            const SizedBox(height: 16),
+            _buildLabel('Nomor HP *'),
+            _buildField(
               controller: _hpController,
               icon: Icons.phone_outlined,
-              hint: 'Nomor HP',
+              hint: 'Contoh: 081234567890',
               keyboardType: TextInputType.phone,
             ),
             const SizedBox(height: 16),
-            _buildTextField(
+            _buildLabel('Password *'),
+            _buildField(
               controller: _passwordController,
               icon: Icons.lock_outline,
-              hint: 'Password minimal 6 karakter',
-              isPassword: true,
-              obscurePassword: _obscurePassword,
+              hint: 'Minimal 6 karakter',
+              obscureText: _obscurePassword,
               suffixIcon: IconButton(
-                onPressed: () {
-                  setState(() => _obscurePassword = !_obscurePassword);
-                },
+                onPressed: () =>
+                    setState(() => _obscurePassword = !_obscurePassword),
                 icon: Icon(
                   _obscurePassword
                       ? Icons.visibility_outlined
@@ -338,80 +391,46 @@ class _RegisterGuruScreenState extends State<RegisterGuruScreen> {
                 ),
               ),
             ),
-            const SizedBox(height: 32),
-            _buildSubmitButton(
-              label: 'Daftar Sekarang',
-              isSaving: _isSaving,
-              onPressed: _daftarGuru,
-            ),
-            const SizedBox(height: 12),
-            const Text(
-              'Catatan: akun guru yang dibuat melalui pendaftaran mandiri '
-              'langsung aktif. Untuk penggunaan sekolah sebenarnya, '
-              'pendaftaran guru sebaiknya diverifikasi oleh admin.',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 12, color: Colors.black54),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Future<void> _showSuccessDialog(String message) async {
-    await showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (dialogContext) => AlertDialog(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-        ),
-        contentPadding: const EdgeInsets.all(24),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(
-              Icons.check_circle_rounded,
-              color: Colors.green,
-              size: 60,
-            ),
-            const SizedBox(height: 20),
-            const Text(
-              'Pendaftaran Berhasil!',
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-                color: headingBlue,
+            const SizedBox(height: 16),
+            _buildLabel('Konfirmasi Password *'),
+            _buildField(
+              controller: _confirmController,
+              icon: Icons.lock_outline,
+              hint: 'Ulangi password',
+              obscureText: _obscureConfirm,
+              suffixIcon: IconButton(
+                onPressed: () =>
+                    setState(() => _obscureConfirm = !_obscureConfirm),
+                icon: Icon(
+                  _obscureConfirm
+                      ? Icons.visibility_outlined
+                      : Icons.visibility_off_outlined,
+                ),
               ),
             ),
-            const SizedBox(height: 12),
-            Text(message, textAlign: TextAlign.center),
-            const SizedBox(height: 24),
+            const SizedBox(height: 28),
             ElevatedButton(
-              onPressed: () {
-                Navigator.of(dialogContext).pop();
-                Navigator.of(context).popUntil((route) => route.isFirst);
-              },
-              child: const Text('Kembali ke Login'),
+              onPressed: _isSaving ? null : _daftarGuru,
+              child: _isSaving
+                  ? const SizedBox(
+                      width: 22,
+                      height: 22,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Text('Daftar & Simpan Akun'),
             ),
           ],
         ),
-      ),
-    );
-  }
-
-  void _showMessage(String message, {bool isError = false}) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: isError ? Colors.redAccent : Colors.green,
       ),
     );
   }
 }
 
 // ==========================================
-// 3. HALAMAN REGISTRASI ORANG TUA
+// 3. HALAMAN DAFTAR AKUN ORANG TUA / WALI
 // ==========================================
 class RegisterParentScreen extends StatefulWidget {
   const RegisterParentScreen({super.key});
@@ -423,71 +442,87 @@ class RegisterParentScreen extends StatefulWidget {
 class _RegisterParentScreenState extends State<RegisterParentScreen> {
   final _namaController = TextEditingController();
   final _hpController = TextEditingController();
-  final _passwordController = TextEditingController();
   final _nisController = TextEditingController();
-  final _hubunganController = TextEditingController();
+  final _passwordController = TextEditingController();
+  final _confirmController = TextEditingController();
 
+  String _hubungan = 'Ibu';
+  List<Map<String, Object?>> _classes = [];
+  List<Map<String, Object?>> _students = [];
+  int? _selectedClassId;
+  int? _selectedStudentId;
+
+  bool _isLoadingData = true;
+  bool _isSearching = false;
   bool _isSaving = false;
   bool _obscurePassword = true;
-  bool _isSearchingStudent = false;
+  bool _obscureConfirm = true;
 
-  Map<String, Object?>? _selectedStudent;
-
-  static const Color primaryBlue = Color(0xFF2C7DEB);
-  static const Color headingBlue = Color(0xFF0C356A);
+  static const Color _headingBlue = Color(0xFF0D2B5B);
+  static const List<String> _hubunganList = ['Ayah', 'Ibu', 'Wali'];
 
   @override
-  void dispose() {
-    _namaController.dispose();
-    _hpController.dispose();
-    _passwordController.dispose();
-    _nisController.dispose();
-    _hubunganController.dispose();
-    super.dispose();
+  void initState() {
+    super.initState();
+    _loadInitialData();
   }
 
-  Future<void> _cariSiswa() async {
-    final nis = _nisController.text.trim();
+  Future<void> _loadInitialData() async {
+    try {
+      final classes = await AuthService.instance.getClasses();
+      final students = await AuthService.instance.getStudentsWithClass();
+      if (!mounted) return;
+      setState(() {
+        _classes = classes;
+        _students = students;
+        _isLoadingData = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _isLoadingData = false);
+    }
+  }
 
+  Future<void> _filterStudentsByClass(int? classId) async {
+    final students = await AuthService.instance.getStudentsWithClass(
+      classId: classId,
+    );
+    if (!mounted) return;
+    setState(() {
+      _selectedClassId = classId;
+      _students = students;
+      if (!_students.any((s) => (s['id'] as num?)?.toInt() == _selectedStudentId)) {
+        _selectedStudentId = null;
+      }
+    });
+  }
+
+  Future<void> _cariSiswaByNis() async {
+    final nis = _nisController.text.trim();
     if (nis.isEmpty) {
-      _showMessage('Masukkan NIS siswa terlebih dahulu.', isError: true);
+      _showMsg('Masukkan NIS anak terlebih dahulu.', isError: true);
       return;
     }
 
-    setState(() {
-      _isSearchingStudent = true;
-      _selectedStudent = null;
-    });
-
+    setState(() => _isSearching = true);
     try {
-      final db = await LocalDatabase.instance.database;
-      final results = await db.rawQuery('''
-        SELECT students.id, students.nis, students.name,
-               classes.name AS class_name
-        FROM students
-        LEFT JOIN classes ON classes.id = students.class_id
-        WHERE students.nis = ?
-        LIMIT 1
-      ''', [nis]);
-
+      final found = await AuthService.instance.findStudentByNis(nis);
       if (!mounted) return;
-
-      if (results.isEmpty) {
-        _showMessage(
-          'NIS tidak ditemukan. Periksa kembali NIS atau hubungi admin sekolah.',
+      if (found == null) {
+        _showMsg(
+          'NIS tidak ditemukan. Pilih siswa dari daftar atau hubungi admin.',
           isError: true,
         );
-      } else {
-        setState(() => _selectedStudent = results.first);
-        _showMessage('Data siswa ditemukan.');
+        return;
       }
-    } catch (e) {
-      if (!mounted) return;
-      _showMessage('Gagal mencari siswa: $e', isError: true);
+      setState(() {
+        _selectedStudentId = (found['id'] as num?)?.toInt();
+        _selectedClassId = (found['class_id'] as num?)?.toInt();
+      });
+      await _filterStudentsByClass(_selectedClassId);
+      setState(() => _selectedStudentId = (found['id'] as num?)?.toInt());
+      _showMsg('Siswa ditemukan: ${found['name']}');
     } finally {
-      if (mounted) {
-        setState(() => _isSearchingStudent = false);
-      }
+      if (mounted) setState(() => _isSearching = false);
     }
   }
 
@@ -497,360 +532,295 @@ class _RegisterParentScreenState extends State<RegisterParentScreen> {
     final nama = _namaController.text.trim();
     final hp = _hpController.text.trim();
     final password = _passwordController.text;
-    final hubungan = _hubunganController.text.trim();
+    final confirm = _confirmController.text;
 
-    final validation = _validateAccount(nama, hp, password);
-    if (validation != null) {
-      _showMessage(validation, isError: true);
+    if (nama.isEmpty || hp.isEmpty || password.isEmpty) {
+      _showMsg('Nama lengkap, Nomor HP, dan Password wajib diisi.',
+          isError: true);
       return;
     }
-
-    if (_selectedStudent == null) {
-      _showMessage(
-        'Cari dan pastikan data anak ditemukan terlebih dahulu.',
-        isError: true,
-      );
+    if (password.length < 6) {
+      _showMsg('Password minimal 6 karakter.', isError: true);
       return;
     }
-
-    if (hubungan.isEmpty) {
-      _showMessage(
-        'Isi hubungan dengan siswa, misalnya Ayah, Ibu, atau Wali.',
-        isError: true,
-      );
+    if (password != confirm) {
+      _showMsg('Konfirmasi password tidak cocok.', isError: true);
+      return;
+    }
+    if (_selectedStudentId == null) {
+      _showMsg('Silakan cari NIS atau pilih data anak terlebih dahulu.',
+          isError: true);
       return;
     }
 
     setState(() => _isSaving = true);
-
     try {
-      final db = await LocalDatabase.instance.database;
-      final existing = await db.query(
-        'users',
-        columns: ['id'],
-        where: 'phone = ?',
-        whereArgs: [hp],
-        limit: 1,
+      final error = await AuthService.instance.registerParent(
+        name: nama,
+        relation: _hubungan,
+        phone: hp,
+        password: password,
+        studentId: _selectedStudentId!,
       );
-
-      if (existing.isNotEmpty) {
-        _showMessage('Nomor HP sudah terdaftar.', isError: true);
+      if (!mounted) return;
+      if (error != null) {
+        _showMsg(error, isError: true);
         return;
       }
-
-      // Simpan hubungan orang tua dengan siswa melalui student_id.
-      // Informasi hubungan juga disimpan pada nama akun agar tidak
-      // membutuhkan perubahan skema database.
-      final accountName = '$nama ($hubungan)';
-
-      await LocalDatabase.instance.insert('users', {
-        'name': accountName,
-        'phone': hp,
-        'password_hash': _hashPassword(password),
-        'role': 'orang_tua',
-        'student_id': _selectedStudent!['id'],
-        'is_active': 1,
-        'created_at': DateTime.now().toIso8601String(),
-      });
-
-      if (!mounted) return;
-
       await _showSuccessDialog(
-        'Akun berhasil dibuat dan terhubung dengan '
-        '${_selectedStudent!['name']}. Silakan login menggunakan nomor HP dan password Anda.',
+        context,
+        'Akun Orang Tua/Wali berhasil dibuat dan dihubungkan dengan data siswa.',
       );
     } catch (e) {
-      if (!mounted) return;
-      _showMessage(
-        'Pendaftaran gagal. Periksa data dan database: $e',
-        isError: true,
-      );
+      if (mounted) _showMsg('Pendaftaran gagal: $e', isError: true);
     } finally {
       if (mounted) setState(() => _isSaving = false);
     }
   }
 
+  void _showMsg(String msg, {bool isError = false}) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(msg),
+        backgroundColor: isError ? Colors.redAccent : Colors.green,
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    _namaController.dispose();
+    _hpController.dispose();
+    _nisController.dispose();
+    _passwordController.dispose();
+    _confirmController.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
-    final student = _selectedStudent;
-
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
         title: const Text('Daftar Akun Orang Tua'),
         backgroundColor: Colors.white,
-        foregroundColor: headingBlue,
+        foregroundColor: _headingBlue,
         elevation: 0,
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _buildLabel('Nama Lengkap Anda *'),
-            _buildTextField(
-              controller: _namaController,
-              icon: Icons.person_outline,
-              hint: 'Masukkan nama lengkap',
-            ),
-            const SizedBox(height: 16),
-            _buildLabel('Nomor HP *'),
-            _buildTextField(
-              controller: _hpController,
-              icon: Icons.phone_outlined,
-              hint: '081xxxxxxxxxx',
-              keyboardType: TextInputType.phone,
-            ),
-            const SizedBox(height: 16),
-            _buildLabel('Password *'),
-            _buildTextField(
-              controller: _passwordController,
-              icon: Icons.lock_outline,
-              hint: 'Minimal 6 karakter',
-              isPassword: true,
-              obscurePassword: _obscurePassword,
-              suffixIcon: IconButton(
-                onPressed: () {
-                  setState(() => _obscurePassword = !_obscurePassword);
-                },
-                icon: Icon(
-                  _obscurePassword
-                      ? Icons.visibility_outlined
-                      : Icons.visibility_off_outlined,
-                ),
-              ),
-            ),
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 24),
-              child: Divider(),
-            ),
-            const Text(
-              'Data Anak (Siswa)',
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-                color: headingBlue,
-              ),
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'Masukkan NIS yang telah terdaftar di sekolah untuk '
-              'menghubungkan akun Anda dengan data siswa.',
-              style: TextStyle(
-                fontSize: 12,
-                color: Colors.black54,
-                height: 1.4,
-              ),
-            ),
-            const SizedBox(height: 16),
-            _buildLabel('NIS Siswa *'),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: _buildTextField(
-                    controller: _nisController,
-                    icon: Icons.badge_outlined,
-                    hint: 'Masukkan NIS anak',
-                    enabled: !_isSaving,
+      body: _isLoadingData
+          ? const Center(child: CircularProgressIndicator())
+          : SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _buildLabel('Nama Lengkap Orang Tua / Wali *'),
+                  _buildField(
+                    controller: _namaController,
+                    icon: Icons.person_outline,
+                    hint: 'Masukkan nama lengkap',
                   ),
-                ),
-                const SizedBox(width: 8),
-                SizedBox(
-                  height: 56,
-                  child: ElevatedButton(
-                    onPressed:
-                        _isSearchingStudent || _isSaving ? null : _cariSiswa,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: primaryBlue,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
+                  const SizedBox(height: 16),
+                  _buildLabel('Hubungan dengan Siswa *'),
+                  DropdownButtonFormField<String>(
+                    initialValue: _hubungan,
+                    decoration: const InputDecoration(
+                      prefixIcon:
+                          Icon(Icons.family_restroom, color: Color(0xFF246BCE)),
+                    ),
+                    items: _hubunganList
+                        .map((h) => DropdownMenuItem(value: h, child: Text(h)))
+                        .toList(),
+                    onChanged: (v) {
+                      if (v != null) setState(() => _hubungan = v);
+                    },
+                  ),
+                  const SizedBox(height: 16),
+                  _buildLabel('Nomor HP *'),
+                  _buildField(
+                    controller: _hpController,
+                    icon: Icons.phone_outlined,
+                    hint: '081xxxxxxxxxx',
+                    keyboardType: TextInputType.phone,
+                  ),
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 20),
+                    child: Divider(),
+                  ),
+                  const Text(
+                    'Hubungkan Data Anak (Siswa)',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: _headingBlue,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  _buildLabel('Cari Berdasarkan NIS Anak'),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _buildField(
+                          controller: _nisController,
+                          icon: Icons.badge_outlined,
+                          hint: 'Masukkan NIS anak',
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      SizedBox(
+                        height: 50,
+                        child: ElevatedButton(
+                          onPressed: _isSearching ? null : _cariSiswaByNis,
+                          style: ElevatedButton.styleFrom(
+                            minimumSize: const Size(74, 50),
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                          ),
+                          child: _isSearching
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : const Text('Cari'),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  _buildLabel('Filter Kelas'),
+                  DropdownButtonFormField<int?>(
+                    initialValue: _selectedClassId,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      prefixIcon:
+                          Icon(Icons.class_outlined, color: Color(0xFF246BCE)),
+                    ),
+                    hint: const Text('Semua Kelas'),
+                    items: [
+                      const DropdownMenuItem<int?>(
+                        value: null,
+                        child: Text('Semua Kelas'),
+                      ),
+                      ..._classes.map(
+                        (c) => DropdownMenuItem<int?>(
+                          value: (c['id'] as num?)?.toInt(),
+                          child: Text((c['name'] ?? '-').toString()),
+                        ),
+                      ),
+                    ],
+                    onChanged: _filterStudentsByClass,
+                  ),
+                  const SizedBox(height: 14),
+                  _buildLabel('Pilih Siswa *'),
+                  DropdownButtonFormField<int?>(
+                    initialValue: _students.any(
+                      (s) => (s['id'] as num?)?.toInt() == _selectedStudentId,
+                    )
+                        ? _selectedStudentId
+                        : null,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      prefixIcon:
+                          Icon(Icons.person_search, color: Color(0xFF246BCE)),
+                    ),
+                    hint: const Text('Pilih nama anak'),
+                    items: _students.map((s) {
+                      final id = (s['id'] as num?)?.toInt();
+                      final cls = (s['class_name'] ?? '-').toString();
+                      return DropdownMenuItem<int?>(
+                        value: id,
+                        child: Text(
+                          '${s['name']} ($cls • NIS: ${s['nis']})',
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      );
+                    }).toList(),
+                    onChanged: (v) {
+                      setState(() {
+                        _selectedStudentId = v;
+                        final match = _students.firstWhere(
+                          (s) => (s['id'] as num?)?.toInt() == v,
+                          orElse: () => {},
+                        );
+                        if (match.isNotEmpty) {
+                          _nisController.text = (match['nis'] ?? '').toString();
+                        }
+                      });
+                    },
+                  ),
+                  if (_students.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.only(top: 8),
+                      child: Text(
+                        'Belum ada data siswa di database. Hubungi Admin sekolah untuk menambahkan data siswa.',
+                        style: TextStyle(fontSize: 12, color: Colors.orange),
                       ),
                     ),
-                    child: _isSearchingStudent
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 20),
+                    child: Divider(),
+                  ),
+                  _buildLabel('Password *'),
+                  _buildField(
+                    controller: _passwordController,
+                    icon: Icons.lock_outline,
+                    hint: 'Minimal 6 karakter',
+                    obscureText: _obscurePassword,
+                    suffixIcon: IconButton(
+                      onPressed: () =>
+                          setState(() => _obscurePassword = !_obscurePassword),
+                      icon: Icon(
+                        _obscurePassword
+                            ? Icons.visibility_outlined
+                            : Icons.visibility_off_outlined,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  _buildLabel('Konfirmasi Password *'),
+                  _buildField(
+                    controller: _confirmController,
+                    icon: Icons.lock_outline,
+                    hint: 'Ulangi password',
+                    obscureText: _obscureConfirm,
+                    suffixIcon: IconButton(
+                      onPressed: () =>
+                          setState(() => _obscureConfirm = !_obscureConfirm),
+                      icon: Icon(
+                        _obscureConfirm
+                            ? Icons.visibility_outlined
+                            : Icons.visibility_off_outlined,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 28),
+                  ElevatedButton(
+                    onPressed: _isSaving ? null : _daftarOrangTua,
+                    child: _isSaving
                         ? const SizedBox(
-                            width: 18,
-                            height: 18,
+                            width: 22,
+                            height: 22,
                             child: CircularProgressIndicator(
                               strokeWidth: 2,
                               color: Colors.white,
                             ),
                           )
-                        : const Text('Cari'),
+                        : const Text('Daftar Sekarang'),
                   ),
-                ),
-              ],
-            ),
-            if (student != null) ...[
-              const SizedBox(height: 12),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFE8F1FF),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFFB8D5FF)),
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Icon(
-                      Icons.verified_rounded,
-                      color: primaryBlue,
-                      size: 24,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'Data siswa ditemukan',
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              color: headingBlue,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          Text('Nama: ${student['name']}'),
-                          Text('NIS: ${student['nis']}'),
-                          Text('Kelas: ${student['class_name'] ?? '-'}'),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-            const SizedBox(height: 16),
-            _buildLabel('Hubungan dengan Siswa *'),
-            _buildTextField(
-              controller: _hubunganController,
-              icon: Icons.family_restroom,
-              hint: 'Ayah / Ibu / Wali',
-              enabled: !_isSaving,
-            ),
-            const SizedBox(height: 24),
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: const Color(0xFFE8F1FF),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: const Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(
-                    Icons.info_outline_rounded,
-                    color: primaryBlue,
-                    size: 20,
-                  ),
-                  SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      'Pastikan NIS benar. Untuk menjaga keamanan data siswa, '
-                      'sekolah sebaiknya memverifikasi hubungan orang tua '
-                      'dengan siswa sebelum akun digunakan untuk mengakses data.',
-                      style: TextStyle(
-                        color: Color(0xFF1E56A0),
-                        fontSize: 12,
-                        height: 1.4,
-                      ),
-                    ),
-                  ),
+                  const SizedBox(height: 16),
                 ],
               ),
             ),
-            const SizedBox(height: 32),
-            _buildSubmitButton(
-              label: 'Daftar & Hubungkan Siswa',
-              isSaving: _isSaving,
-              onPressed: _daftarOrangTua,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Future<void> _showSuccessDialog(String message) async {
-    await showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (dialogContext) => AlertDialog(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-        ),
-        contentPadding: const EdgeInsets.all(24),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(
-              Icons.verified_user_rounded,
-              color: Colors.green,
-              size: 60,
-            ),
-            const SizedBox(height: 20),
-            const Text(
-              'Pendaftaran Berhasil!',
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-                color: headingBlue,
-              ),
-            ),
-            const SizedBox(height: 12),
-            Text(message, textAlign: TextAlign.center),
-            const SizedBox(height: 24),
-            ElevatedButton(
-              onPressed: () {
-                Navigator.of(dialogContext).pop();
-                Navigator.of(context).popUntil((route) => route.isFirst);
-              },
-              child: const Text('Kembali ke Login'),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _showMessage(String message, {bool isError = false}) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: isError ? Colors.redAccent : Colors.green,
-      ),
     );
   }
 }
 
 // ==========================================
-// 4. FUNGSI BANTUAN BERSAMA
+// 4. WIDGET BANTUAN BERSAMA
 // ==========================================
-
-String _hashPassword(String password) {
-  return sha256.convert(utf8.encode(password)).toString();
-}
-
-String? _validateAccount(String nama, String hp, String password) {
-  if (nama.isEmpty || hp.isEmpty || password.isEmpty) {
-    return 'Nama, Nomor HP, dan Password wajib diisi.';
-  }
-
-  if (password.length < 6) {
-    return 'Password minimal 6 karakter.';
-  }
-
-  if (hp.length < 8 || !RegExp(r'^[0-9+]+$').hasMatch(hp)) {
-    return 'Masukkan nomor HP yang valid.';
-  }
-
-  return null;
-}
-
 Widget _buildLabel(String text) {
   return Padding(
     padding: const EdgeInsets.only(bottom: 8),
@@ -859,90 +829,68 @@ Widget _buildLabel(String text) {
       style: const TextStyle(
         fontWeight: FontWeight.bold,
         fontSize: 13,
-        color: Color(0xFF0C356A),
+        color: Color(0xFF0D2B5B),
       ),
     ),
   );
 }
 
-Widget _buildTextField({
+Widget _buildField({
   required TextEditingController controller,
   required IconData icon,
   required String hint,
   TextInputType keyboardType = TextInputType.text,
-  bool isPassword = false,
-  bool obscurePassword = true,
+  bool obscureText = false,
   Widget? suffixIcon,
-  bool enabled = true,
 }) {
   return TextField(
     controller: controller,
     keyboardType: keyboardType,
-    obscureText: isPassword && obscurePassword,
-    enabled: enabled,
+    obscureText: obscureText,
     decoration: InputDecoration(
       hintText: hint,
-      hintStyle: TextStyle(
-        color: Colors.grey.shade400,
-        fontSize: 13,
-      ),
-      prefixIcon: Icon(icon, color: const Color(0xFF2C7DEB)),
+      prefixIcon: Icon(icon, color: const Color(0xFF246BCE)),
       suffixIcon: suffixIcon,
-      filled: true,
-      fillColor: const Color(0xFFF8FAFC),
-      contentPadding: const EdgeInsets.symmetric(
-        vertical: 16,
-        horizontal: 12,
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide(color: Colors.grey.shade300),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(
-          color: Color(0xFF2C7DEB),
-          width: 1.5,
-        ),
-      ),
     ),
   );
 }
 
-Widget _buildSubmitButton({
-  required String label,
-  required bool isSaving,
-  required VoidCallback onPressed,
-}) {
-  return SizedBox(
-    width: double.infinity,
-    height: 50,
-    child: ElevatedButton(
-      onPressed: isSaving ? null : onPressed,
-      style: ElevatedButton.styleFrom(
-        backgroundColor: const Color(0xFF2C7DEB),
-        foregroundColor: Colors.white,
-        disabledBackgroundColor: Colors.blue.shade200,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-        ),
-      ),
-      child: isSaving
-          ? const SizedBox(
-              width: 22,
-              height: 22,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                color: Colors.white,
-              ),
-            )
-          : Text(
-              label,
-              style: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-              ),
+Future<void> _showSuccessDialog(BuildContext context, String message) async {
+  await showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (dialogContext) => AlertDialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      contentPadding: const EdgeInsets.all(24),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.check_circle_rounded, color: Colors.green, size: 60),
+          const SizedBox(height: 16),
+          const Text(
+            'Pendaftaran Berhasil!',
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.bold,
+              color: Color(0xFF0D2B5B),
             ),
+          ),
+          const SizedBox(height: 10),
+          Text(message, textAlign: TextAlign.center),
+          const SizedBox(height: 20),
+          ElevatedButton(
+            onPressed: () {
+              Navigator.pop(dialogContext);
+              Navigator.pushNamedAndRemoveUntil(
+                context,
+                '/login',
+                (route) => false,
+              );
+            },
+            child: const Text('Kembali ke Login'),
+          ),
+        ],
+      ),
     ),
   );
 }

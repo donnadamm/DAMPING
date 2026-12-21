@@ -15,14 +15,13 @@ class LocalDatabase {
     return _database!;
   }
 
-  
-Future<Database> _initDatabase() async {
+  Future<Database> _initDatabase() async {
     final dbPath = await getDatabasesPath();
     final path = join(dbPath, 'damping.db');
 
     final db = await openDatabase(
       path,
-      version: 3,
+      version: 4,
       onConfigure: (db) async {
         await db.execute('PRAGMA foreign_keys = ON');
       },
@@ -36,6 +35,7 @@ Future<Database> _initDatabase() async {
           role TEXT NOT NULL
             CHECK(role IN ('admin', 'guru', 'orang_tua')),
           identity_number TEXT,
+          position TEXT,
           class_id INTEGER,
           student_id INTEGER,
           is_active INTEGER NOT NULL DEFAULT 1,
@@ -84,6 +84,7 @@ Future<Database> _initDatabase() async {
           name TEXT NOT NULL UNIQUE,
           min_points INTEGER NOT NULL,
           max_points INTEGER,
+          description TEXT,
           created_at TEXT NOT NULL
         )
       ''');
@@ -101,6 +102,11 @@ Future<Database> _initDatabase() async {
           evidence_path TEXT,
           status TEXT NOT NULL DEFAULT 'Menunggu Verifikasi Admin',
           sp_status TEXT NOT NULL DEFAULT 'Normal',
+          kategori_pelanggaran TEXT NOT NULL DEFAULT 'Ringan',
+          tindak_lanjut_guru TEXT NOT NULL DEFAULT 'Nasihat lisan',
+          is_read_by_parent INTEGER NOT NULL DEFAULT 0,
+          read_at TEXT,
+          status_verifikasi_sp TEXT NOT NULL DEFAULT 'Normal',
           parent_alert_sent INTEGER NOT NULL DEFAULT 0,
           sp_document_issued INTEGER NOT NULL DEFAULT 0,
           verified_by INTEGER,
@@ -136,32 +142,36 @@ Future<Database> _initDatabase() async {
       ''');
 
         await db.execute('''
-        CREATE INDEX idx_students_class
-        ON students(class_id)
+        CREATE TABLE notification_preferences (
+          user_key TEXT PRIMARY KEY,
+          new_violation_alert INTEGER NOT NULL DEFAULT 1,
+          sp_status_alert INTEGER NOT NULL DEFAULT 1,
+          daily_reminder INTEGER NOT NULL DEFAULT 0,
+          updated_at TEXT NOT NULL
+        )
       ''');
 
-        await db.execute('''
-        CREATE INDEX idx_users_student_id
-        ON users(student_id)
-      ''');
+        await db.execute(
+          'CREATE INDEX idx_students_class ON students(class_id)',
+        );
+        await db.execute(
+          'CREATE INDEX idx_users_student_id ON users(student_id)',
+        );
+        await db.execute(
+          'CREATE INDEX idx_violations_student ON violations(student_id)',
+        );
+        await db.execute(
+          'CREATE INDEX idx_violations_status ON violations(status)',
+        );
+        await db.execute(
+          'CREATE INDEX idx_violations_sp_verif ON violations(status_verifikasi_sp)',
+        );
+        await db.execute(
+          'CREATE INDEX idx_notifications_user ON notifications(user_id, is_read)',
+        );
 
-        await db.execute('''
-        CREATE INDEX idx_violations_student
-        ON violations(student_id)
-      ''');
-
-        await db.execute('''
-        CREATE INDEX idx_violations_status
-        ON violations(status)
-      ''');
-
-        await db.execute('''
-        CREATE INDEX idx_notifications_user
-        ON notifications(user_id, is_read)
-      ''');
-
-        // Kelas contoh agar formulir dan template CSV dapat langsung digunakan.
         await _seedDefaultClasses(db);
+        await _seedDefaultSpRules(db);
       },
       onUpgrade: (db, oldVersion, newVersion) async {
         if (oldVersion < 2) {
@@ -174,24 +184,94 @@ Future<Database> _initDatabase() async {
           ON users(student_id)
         ''');
         }
+
+        if (oldVersion < 4) {
+          await _ensureColumnExists(
+            db,
+            table: 'users',
+            column: 'position',
+            definition: 'TEXT',
+          );
+          await _ensureColumnExists(
+            db,
+            table: 'sp_rules',
+            column: 'description',
+            definition: 'TEXT',
+          );
+          await _ensureColumnExists(
+            db,
+            table: 'violations',
+            column: 'kategori_pelanggaran',
+            definition: "TEXT NOT NULL DEFAULT 'Ringan'",
+          );
+          await _ensureColumnExists(
+            db,
+            table: 'violations',
+            column: 'tindak_lanjut_guru',
+            definition: "TEXT NOT NULL DEFAULT 'Nasihat lisan'",
+          );
+          await _ensureColumnExists(
+            db,
+            table: 'violations',
+            column: 'is_read_by_parent',
+            definition: 'INTEGER NOT NULL DEFAULT 0',
+          );
+          await _ensureColumnExists(
+            db,
+            table: 'violations',
+            column: 'read_at',
+            definition: 'TEXT',
+          );
+          await _ensureColumnExists(
+            db,
+            table: 'violations',
+            column: 'status_verifikasi_sp',
+            definition: "TEXT NOT NULL DEFAULT 'Normal'",
+          );
+
+          await db.execute('''
+            CREATE TABLE IF NOT EXISTS notification_preferences (
+              user_key TEXT PRIMARY KEY,
+              new_violation_alert INTEGER NOT NULL DEFAULT 1,
+              sp_status_alert INTEGER NOT NULL DEFAULT 1,
+              daily_reminder INTEGER NOT NULL DEFAULT 0,
+              updated_at TEXT NOT NULL
+            )
+          ''');
+
+          await db.execute('''
+            CREATE INDEX IF NOT EXISTS idx_violations_sp_verif
+            ON violations(status_verifikasi_sp)
+          ''');
+        }
       },
     );
 
-    // Tambahkan data jenis pelanggaran jika tabel masih kosong.
     await _seedDefaultViolationTypes(db);
+    await _seedDefaultSpRules(db);
 
     return db;
   }
 
-  
-Future<void> _seedDefaultViolationTypes(Database db) async {
+  Future<void> _ensureColumnExists(
+    Database db, {
+    required String table,
+    required String column,
+    required String definition,
+  }) async {
+    final columns = await db.rawQuery('PRAGMA table_info($table)');
+    final exists = columns.any((col) => col['name'] == column);
+    if (!exists) {
+      await db.execute('ALTER TABLE $table ADD COLUMN $column $definition');
+    }
+  }
+
+  Future<void> _seedDefaultViolationTypes(Database db) async {
     final existing = await db.query(
       'violation_types',
       columns: ['id'],
       limit: 1,
     );
-
-    // Jangan menambahkan data awal berulang kali.
     if (existing.isNotEmpty) return;
 
     final defaultTypes = <Map<String, Object?>>[
@@ -231,21 +311,69 @@ Future<void> _seedDefaultViolationTypes(Database db) async {
         'name': 'Berkelahi',
         'category': 'Berat',
         'points': 50,
-        'direct_sp': null,
+        'direct_sp': 'SP 2',
         'description': 'Siswa terlibat perkelahian di lingkungan sekolah.',
         'is_active': 1,
       },
     ];
 
     final batch = db.batch();
-
     for (final item in defaultTypes) {
       batch.insert('violation_types', item);
     }
-
     await batch.commit(noResult: true);
   }
 
+  Future<void> _seedDefaultSpRules(Database db) async {
+    final existing = await db.query(
+      'sp_rules',
+      columns: ['id'],
+      limit: 1,
+    );
+    if (existing.isNotEmpty) return;
+
+    final now = DateTime.now().toIso8601String();
+    final defaultRules = <Map<String, Object?>>[
+      {
+        'name': 'Normal',
+        'min_points': 0,
+        'max_points': 20,
+        'description':
+            'Pembinaan rutin oleh wali kelas berupa nasihat lisan dan pemantauan harian.',
+        'created_at': now,
+      },
+      {
+        'name': 'SP 1',
+        'min_points': 21,
+        'max_points': 40,
+        'description':
+            'Surat Peringatan Pertama disertai konseling BK dan pemberitahuan resmi kepada orang tua.',
+        'created_at': now,
+      },
+      {
+        'name': 'SP 2',
+        'min_points': 41,
+        'max_points': 70,
+        'description':
+            'Surat Peringatan Kedua disertai pemanggilan orang tua/wali dan perjanjian tertulis.',
+        'created_at': now,
+      },
+      {
+        'name': 'SP 3',
+        'min_points': 71,
+        'max_points': null,
+        'description':
+            'Surat Peringatan Terakhir dan evaluasi akhir bersama Kepala Sekolah, Guru BK, serta orang tua.',
+        'created_at': now,
+      },
+    ];
+
+    final batch = db.batch();
+    for (final item in defaultRules) {
+      batch.insert('sp_rules', item);
+    }
+    await batch.commit(noResult: true);
+  }
 
   Future<void> _seedDefaultClasses(Database db) async {
     final existing = await db.query('classes', columns: ['id'], limit: 1);
@@ -253,12 +381,12 @@ Future<void> _seedDefaultViolationTypes(Database db) async {
 
     final now = DateTime.now().toIso8601String();
     const classNames = <String>[
-      'X-A',
-      'X-B',
-      'XI-A',
-      'XI-B',
-      'XII-A',
-      'XII-B',
+      'X RPL 1',
+      'X RPL 2',
+      'XI RPL 1',
+      'XI RPL 2',
+      'XII RPL 1',
+      'XII RPL 2',
     ];
 
     for (final className in classNames) {
@@ -269,10 +397,7 @@ Future<void> _seedDefaultViolationTypes(Database db) async {
     }
   }
 
-  Future<int> insert(
-    String table,
-    Map<String, Object?> values,
-  ) async {
+  Future<int> insert(String table, Map<String, Object?> values) async {
     final db = await database;
     return db.insert(table, values);
   }
@@ -291,24 +416,12 @@ Future<void> _seedDefaultViolationTypes(Database db) async {
     Map<String, Object?> values,
   ) async {
     final db = await database;
-    return db.update(
-      table,
-      values,
-      where: 'id = ?',
-      whereArgs: [id],
-    );
+    return db.update(table, values, where: 'id = ?', whereArgs: [id]);
   }
 
-  Future<int> deleteById(
-    String table,
-    int id,
-  ) async {
+  Future<int> deleteById(String table, int id) async {
     final db = await database;
-    return db.delete(
-      table,
-      where: 'id = ?',
-      whereArgs: [id],
-    );
+    return db.delete(table, where: 'id = ?', whereArgs: [id]);
   }
 
   Future<void> close() async {

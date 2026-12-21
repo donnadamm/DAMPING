@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
-import '../services/local_database.dart';
+import '../models/violation.dart';
+import '../services/report_generator_service.dart';
+import '../services/session_service.dart';
+import '../services/violation_service.dart';
 import 'catat_pelanggaran_screen.dart';
 
 class PelanggaranScreen extends StatefulWidget {
@@ -13,8 +16,7 @@ class _PelanggaranScreenState extends State<PelanggaranScreen> {
   String selectedFilter = 'Semua';
   String searchQuery = '';
   bool isLoading = true;
-  List<Map<String, dynamic>> pelanggaran = [];
-
+  List<Map<String, Object?>> pelanggaran = [];
   final TextEditingController _searchController = TextEditingController();
 
   @override
@@ -31,35 +33,14 @@ class _PelanggaranScreenState extends State<PelanggaranScreen> {
 
   Future<void> _loadPelanggaran() async {
     try {
-      final db = await LocalDatabase.instance.database;
-      final data = await db.rawQuery('''
-        SELECT
-          v.id,
-          v.student_id,
-          v.violation_name,
-          v.points,
-          v.sp_status,
-          v.status,
-          v.description,
-          v.occurred_at,
-          s.name AS nama_siswa,
-          s.nis,
-          c.name AS nama_kelas
-        FROM violations v
-        INNER JOIN students s ON s.id = v.student_id
-        LEFT JOIN classes c ON c.id = s.class_id
-        ORDER BY v.occurred_at DESC, v.id DESC
-      ''');
-
+      final data = await ViolationService.instance.getAllViolationsRaw();
       if (!mounted) return;
-
       setState(() {
         pelanggaran = data;
         isLoading = false;
       });
     } catch (e) {
       if (!mounted) return;
-
       setState(() => isLoading = false);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Gagal memuat pelanggaran: $e')),
@@ -67,116 +48,181 @@ class _PelanggaranScreenState extends State<PelanggaranScreen> {
     }
   }
 
-  List<Map<String, dynamic>> get filteredPelanggaran {
+  List<Map<String, Object?>> get filteredPelanggaran {
     return pelanggaran.where((item) {
       final status = (item['sp_status'] ?? 'Normal').toString();
       final nama = (item['nama_siswa'] ?? '').toString().toLowerCase();
       final jenis = (item['violation_name'] ?? '').toString().toLowerCase();
       final query = searchQuery.toLowerCase();
-
-      final cocokFilter = selectedFilter == 'Semua' || status == selectedFilter;
-      final cocokPencarian = nama.contains(query) || jenis.contains(query);
-
-      return cocokFilter && cocokPencarian;
+      return (selectedFilter == 'Semua' || status == selectedFilter) &&
+          (nama.contains(query) || jenis.contains(query));
     }).toList();
   }
 
-  Color getStatusColor(String status) {
-    switch (status) {
-      case 'SP 1':
-        return const Color(0xFFFFE1E5);
-      case 'SP 2':
-        return const Color(0xFFFFE8C7);
-      case 'SP 3':
-        return const Color(0xFFFFD8D8);
-      default:
-        return const Color(0xFFDDF5E3);
-    }
+  Color _statusBg(String status) {
+    if (status.contains('SP 3')) return const Color(0xFFFFD8D8);
+    if (status.contains('SP 2')) return const Color(0xFFFFE8C7);
+    if (status.contains('SP 1')) return const Color(0xFFFFE1E5);
+    return const Color(0xFFDDF5E3);
   }
 
-  Color getStatusTextColor(String status) {
-    switch (status) {
-      case 'SP 1':
-        return const Color(0xFFE5394F);
-      case 'SP 2':
-        return const Color(0xFFE88A00);
-      case 'SP 3':
-        return const Color(0xFFC62828);
-      default:
-        return const Color(0xFF42A85F);
-    }
-  }
-
-  String _formatTanggal(dynamic value) {
-    if (value == null) return '-';
-
-    final date = DateTime.tryParse(value.toString());
-    if (date == null) return value.toString();
-
-    const bulan = [
-      'Jan',
-      'Feb',
-      'Mar',
-      'Apr',
-      'Mei',
-      'Jun',
-      'Jul',
-      'Agu',
-      'Sep',
-      'Okt',
-      'Nov',
-      'Des',
-    ];
-
-    return '${date.day.toString().padLeft(2, '0')} '
-        '${bulan[date.month - 1]} ${date.year}';
+  Color _statusFg(String status) {
+    if (status.contains('SP 3')) return const Color(0xFFC62828);
+    if (status.contains('SP 2')) return const Color(0xFFE88A00);
+    if (status.contains('SP 1')) return const Color(0xFFE5394F);
+    return const Color(0xFF42A85F);
   }
 
   Future<void> _bukaForm() async {
     final result = await Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (_) => const CatatPelanggaranScreen(),
+      MaterialPageRoute(builder: (_) => const CatatPelanggaranScreen()),
+    );
+    if (result == true) await _loadPelanggaran();
+  }
+
+  Future<void> _lihatDetail(Map<String, Object?> item) async {
+    final studentId = (item['student_id'] as num).toInt();
+    final violationId = (item['id'] as num).toInt();
+    final isAdmin = SessionService.instance.currentUser?.role == 'admin';
+    final spStatus = (item['sp_status'] ?? 'Normal').toString();
+    final verifSp = (item['status_verifikasi_sp'] ?? 'Normal').toString();
+    final riwayatRaw =
+        await ViolationService.instance.getStudentHistory(studentId);
+    final totalPoin =
+        await ViolationService.instance.getStudentTotalPoints(studentId);
+    if (!mounted) return;
+
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        title: Text((item['nama_siswa'] ?? 'Detail Siswa').toString()),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('NIS: ${item['nis'] ?? '-'}'),
+              Text('Kelas: ${item['nama_kelas'] ?? '-'}'),
+              Text('Kategori: ${item['kategori_pelanggaran'] ?? 'Ringan'}'),
+              Text(
+                  'Tindak Lanjut: ${item['tindak_lanjut_guru'] ?? 'Nasihat lisan'}'),
+              Text('Status SP: $spStatus ($verifSp)'),
+              Text(
+                'Dibaca Orang Tua: ${(item['is_read_by_parent'] as num?)?.toInt() == 1 ? "Ya (${item['read_at'] ?? '-'})" : "Belum"}',
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Total poin tercatat: $totalPoin',
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 10),
+              const Text(
+                'Riwayat terbaru:',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+              ...riwayatRaw.take(5).map(
+                    (row) => Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text(
+                          '• ${row['violation_name']} (+${row['points']} poin)'),
+                    ),
+                  ),
+            ],
+          ),
+        ),
+        actions: [
+          if (isAdmin &&
+              spStatus != 'Normal' &&
+              verifSp == 'Menunggu Verifikasi') ...[
+            TextButton(
+              onPressed: () async {
+                await ViolationService.instance.updateSpVerification(
+                  violationId: violationId,
+                  statusVerifikasiSp: 'Ditolak',
+                  verifiedBy: SessionService.instance.currentUser?.id,
+                );
+                if (!dialogContext.mounted) return;
+                Navigator.pop(dialogContext);
+                await _loadPelanggaran();
+              },
+              child: const Text('Tolak SP',
+                  style: TextStyle(color: Colors.redAccent)),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(minimumSize: Size.zero),
+              onPressed: () async {
+                await ViolationService.instance.updateSpVerification(
+                  violationId: violationId,
+                  statusVerifikasiSp: 'Disetujui Admin',
+                  verifiedBy: SessionService.instance.currentUser?.id,
+                );
+                if (!dialogContext.mounted) return;
+                Navigator.pop(dialogContext);
+                await _loadPelanggaran();
+              },
+              child: const Text('Setujui SP'),
+            ),
+          ],
+          if (verifSp == 'Disetujui Admin' && spStatus != 'Normal')
+            ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(minimumSize: Size.zero),
+              icon: const Icon(Icons.print, size: 16),
+              label: const Text('Cetak Draf SP'),
+              onPressed: () async {
+                final kronologi = riwayatRaw
+                    .map((row) => Violation.fromMap({
+                          ...row,
+                          'nama_siswa': item['nama_siswa'],
+                          'nis': item['nis'],
+                          'nama_kelas': item['nama_kelas'],
+                        }))
+                    .toList();
+                await ReportGeneratorService().generateSuratPeringatanPdf(
+                  namaSiswa: (item['nama_siswa'] ?? '-').toString(),
+                  nis: (item['nis'] ?? '-').toString(),
+                  kelas: (item['nama_kelas'] ?? '-').toString(),
+                  jenisSp: spStatus,
+                  totalPoin: totalPoin,
+                  kronologi: kronologi,
+                  statusVerifikasiSp: verifSp,
+                );
+              },
+            ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Tutup'),
+          ),
+        ],
       ),
     );
-
-    if (result == true) {
-      await _loadPelanggaran();
-    }
   }
 
   @override
   Widget build(BuildContext context) {
     final data = filteredPelanggaran;
-
     return Scaffold(
       backgroundColor: const Color(0xFFF5F8FC),
       appBar: AppBar(
         elevation: 0,
-        backgroundColor: const Color(0xFF2C7DEB),
-        foregroundColor: const Color(0xFF0C356A),
+        backgroundColor: const Color(0xFF246BCE),
+        foregroundColor: Colors.white,
         title: const Text(
           'Pelanggaran',
-          style: TextStyle(fontWeight: FontWeight.bold),
+          style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
         ),
-        // Tidak ada actions: tombol tambah hanya satu di bawah.
       ),
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 10),
             child: TextField(
               controller: _searchController,
-              onChanged: (value) {
-                setState(() => searchQuery = value);
-              },
+              onChanged: (value) => setState(() => searchQuery = value),
               decoration: InputDecoration(
                 hintText: 'Cari nama siswa atau pelanggaran...',
-                hintStyle: const TextStyle(color: Color(0xFF94A3B8)),
-                prefixIcon: const Icon(
-                  Icons.search,
-                  color: Color(0xFF2C7DEB),
-                ),
+                prefixIcon: const Icon(Icons.search, color: Color(0xFF246BCE)),
                 filled: true,
                 fillColor: Colors.white,
                 border: OutlineInputBorder(
@@ -187,21 +233,31 @@ class _PelanggaranScreenState extends State<PelanggaranScreen> {
             ),
           ),
           SizedBox(
-            height: 45,
+            height: 44,
             child: ListView(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 20),
-              children: [
-                _buildFilterButton('Semua'),
-                _buildFilterButton('SP 1'),
-                _buildFilterButton('SP 2'),
-                _buildFilterButton('Normal'),
-              ],
+              children: ['Semua', 'SP 1', 'SP 2', 'SP 3', 'Normal'].map((f) {
+                final selected = selectedFilter == f;
+                return Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: ChoiceChip(
+                    label: Text(f),
+                    selected: selected,
+                    selectedColor: const Color(0xFF246BCE),
+                    backgroundColor: Colors.white,
+                    labelStyle: TextStyle(
+                      color: selected ? Colors.white : const Color(0xFF64748B),
+                      fontWeight: FontWeight.w600,
+                    ),
+                    onSelected: (_) => setState(() => selectedFilter = f),
+                  ),
+                );
+              }).toList(),
             ),
           ),
-          const SizedBox(height: 12),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
             child: Row(
               children: [
                 Text(
@@ -216,10 +272,7 @@ class _PelanggaranScreenState extends State<PelanggaranScreen> {
                 IconButton(
                   tooltip: 'Muat ulang',
                   onPressed: _loadPelanggaran,
-                  icon: const Icon(
-                    Icons.refresh,
-                    color: Color(0xFF64748B),
-                  ),
+                  icon: const Icon(Icons.refresh, color: Color(0xFF64748B)),
                 ),
               ],
             ),
@@ -229,224 +282,125 @@ class _PelanggaranScreenState extends State<PelanggaranScreen> {
                 ? const Center(child: CircularProgressIndicator())
                 : data.isEmpty
                     ? const Center(
-                        child: Padding(
-                          padding: EdgeInsets.all(24),
-                          child: Text(
-                            'Belum ada data pelanggaran.\n'
-                            'Tekan tombol + untuk mencatat pelanggaran.',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(color: Color(0xFF64748B)),
-                          ),
+                        child: Text(
+                          'Belum ada data pelanggaran.\nTekan tombol + untuk mencatat.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: Color(0xFF64748B)),
                         ),
                       )
                     : ListView.builder(
-                        padding: const EdgeInsets.fromLTRB(20, 8, 20, 90),
+                        padding: const EdgeInsets.fromLTRB(20, 4, 20, 90),
                         itemCount: data.length,
-                        itemBuilder: (context, index) {
-                          return _buildPelanggaranCard(data[index]);
+                        itemBuilder: (_, i) {
+                          final item = data[i];
+                          final nama =
+                              (item['nama_siswa'] ?? 'Siswa').toString();
+                          final sp = (item['sp_status'] ?? 'Normal').toString();
+                          final verif =
+                              (item['status_verifikasi_sp'] ?? 'Normal')
+                                  .toString();
+
+                          return Card(
+                            margin: const EdgeInsets.only(bottom: 12),
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16),
+                              side: BorderSide(color: Colors.grey.shade200),
+                            ),
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(16),
+                              onTap: () => _lihatDetail(item),
+                              child: Padding(
+                                padding: const EdgeInsets.all(14),
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    CircleAvatar(
+                                      radius: 22,
+                                      backgroundColor: const Color(0xFFE5F0FF),
+                                      child: Text(
+                                        nama.isNotEmpty
+                                            ? nama[0].toUpperCase()
+                                            : '?',
+                                        style: const TextStyle(
+                                          color: Color(0xFF246BCE),
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            nama,
+                                            style: const TextStyle(
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: 15,
+                                              color: Color(0xFF163B75),
+                                            ),
+                                          ),
+                                          Text(
+                                            '${item['nama_kelas'] ?? '-'} • ${item['kategori_pelanggaran'] ?? 'Ringan'}',
+                                            style: const TextStyle(
+                                              fontSize: 12,
+                                              color: Color(0xFF64748B),
+                                            ),
+                                          ),
+                                          const SizedBox(height: 6),
+                                          Text(
+                                            (item['violation_name'] ?? '-')
+                                                .toString(),
+                                            style:
+                                                const TextStyle(fontSize: 13.5),
+                                          ),
+                                          const SizedBox(height: 4),
+                                          Text(
+                                            '${item['occurred_at'] ?? '-'} • +${item['points'] ?? 0} poin • $verif',
+                                            style: const TextStyle(
+                                              fontSize: 11.5,
+                                              color: Color(0xFF94A3B8),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 6,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: _statusBg(sp),
+                                        borderRadius: BorderRadius.circular(20),
+                                      ),
+                                      child: Text(
+                                        sp,
+                                        style: TextStyle(
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.bold,
+                                          color: _statusFg(sp),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          );
                         },
                       ),
           ),
         ],
       ),
       floatingActionButton: FloatingActionButton(
-        backgroundColor: const Color(0xFF2C7DEB),
+        backgroundColor: const Color(0xFF246BCE),
         foregroundColor: Colors.white,
         onPressed: _bukaForm,
         child: const Icon(Icons.add),
-      ),
-    );
-  }
-
-  Widget _buildFilterButton(String filter) {
-    final isSelected = selectedFilter == filter;
-
-    return Padding(
-      padding: const EdgeInsets.only(right: 8),
-      child: GestureDetector(
-        onTap: () => setState(() => selectedFilter = filter),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-          decoration: BoxDecoration(
-            color: isSelected ? const Color(0xFF2C7DEB) : Colors.white,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(
-              color: isSelected
-                  ? const Color(0xFF2C7DEB)
-                  : const Color(0xFFE2E8F0),
-            ),
-          ),
-          child: Text(
-            filter,
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: isSelected ? Colors.white : const Color(0xFF64748B),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildPelanggaranCard(Map<String, dynamic> item) {
-    final nama = (item['nama_siswa'] ?? 'Siswa').toString();
-    final kelas = (item['nama_kelas'] ?? '-').toString();
-    final jenis = (item['violation_name'] ?? '-').toString();
-    final status = (item['sp_status'] ?? 'Normal').toString();
-    final poin = item['points'] ?? 0;
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 8,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(18),
-        onTap: () => _lihatDetail(item),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              CircleAvatar(
-                radius: 24,
-                backgroundColor: const Color(0xFFE5F0FF),
-                child: Text(
-                  nama.isNotEmpty ? nama[0].toUpperCase() : '?',
-                  style: const TextStyle(
-                    color: Color(0xFF2C7DEB),
-                    fontWeight: FontWeight.bold,
-                    fontSize: 18,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      nama,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF163B75),
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      kelas,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: Color(0xFF94A3B8),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      jenis,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        color: Color(0xFF475569),
-                      ),
-                    ),
-                    const SizedBox(height: 5),
-                    Text(
-                      '${_formatTanggal(item['occurred_at'])} • +$poin poin',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: Color(0xFF94A3B8),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 7,
-                ),
-                decoration: BoxDecoration(
-                  color: getStatusColor(status),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  status,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                    color: getStatusTextColor(status),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Future<void> _lihatDetail(Map<String, dynamic> item) async {
-    final db = await LocalDatabase.instance.database;
-    final id = item['student_id'];
-
-    final riwayat = await db.query(
-      'violations',
-      where: 'student_id = ?',
-      whereArgs: [id],
-      orderBy: 'occurred_at DESC',
-    );
-
-    if (!mounted) return;
-
-    final totalPoin = riwayat.fold<int>(
-      0,
-      (sum, row) => sum + ((row['points'] as num?)?.toInt() ?? 0),
-    );
-
-    showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text((item['nama_siswa'] ?? 'Detail Siswa').toString()),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('NIS: ${item['nis'] ?? '-'}'),
-            Text('Kelas: ${item['nama_kelas'] ?? '-'}'),
-            Text('Jumlah catatan pelanggaran: ${riwayat.length}'),
-            Text('Total poin tercatat: $totalPoin'),
-            const SizedBox(height: 12),
-            const Text(
-              'Riwayat terbaru:',
-              style: TextStyle(fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 6),
-            ...riwayat.take(5).map(
-                  (row) => Padding(
-                    padding: const EdgeInsets.only(bottom: 5),
-                    child: Text(
-                      '• ${row['violation_name']} (+${row['points']} poin)',
-                    ),
-                  ),
-                ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Tutup'),
-          ),
-        ],
       ),
     );
   }

@@ -1,13 +1,5 @@
 import 'package:flutter/material.dart';
-import 'register_screen.dart';
-import 'dashboard_admin.dart';
-import 'dashboard_guru.dart';
-import 'dashboard_parent.dart';
-import 'dart:convert';
-import 'package:crypto/crypto.dart';
-import 'package:damping_app/services/local_database.dart';
-
-import 'package:damping_app/data/dummy_data.dart';
+import '../services/auth_service.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -20,6 +12,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _phoneController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _isPasswordVisible = false;
+  bool _isLoading = false;
 
   @override
   void dispose() {
@@ -29,146 +22,52 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _handleLogin() async {
-    final phone = _phoneController.text.trim();
-    final password = _passwordController.text;
-
-    if (phone.isEmpty || password.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Nomor HP dan Password wajib diisi!'),
-        ),
-      );
-      return;
-    }
+    if (_isLoading) return;
+    setState(() => _isLoading = true);
 
     try {
-      final database = await LocalDatabase.instance.database;
-
-      // 1. Periksa akun yang tersimpan di SQLite.
-      final users = await database.query(
-        'users',
-        where: 'phone = ? AND is_active = ?',
-        whereArgs: [phone, 1],
-        limit: 1,
+      final result = await AuthService.instance.login(
+        phone: _phoneController.text,
+        password: _passwordController.text,
       );
 
-      if (users.isNotEmpty) {
-        final user = users.first;
-        final storedPassword = (user['password_hash'] ?? '').toString();
+      if (!mounted) return;
 
-        final hashedPassword = sha256.convert(utf8.encode(password)).toString();
-
-        // Mendukung password hash dan password lama berbentuk teks.
-        final isPasswordValid =
-            storedPassword == hashedPassword || storedPassword == password;
-
-        if (isPasswordValid) {
-          final role = (user['role'] ?? '').toString();
-
-          switch (role) {
-            case 'admin':
-              _navigateToDashboard('Admin');
-              return;
-
-            case 'guru':
-              _navigateToDashboard('Guru');
-              return;
-
-            case 'orang_tua':
-              _navigateToDashboard('Orang Tua');
-              return;
-
-            default:
-              _showLoginError('Role pengguna tidak dikenali.');
-              return;
-          }
-        }
-
-        _showLoginError('Nomor HP atau Password salah!');
-      }
-
-      // 2. Jika akun belum ada di database, periksa DummyData
-      // agar akun lama, termasuk Admin, tetap bisa digunakan.
-      final legacyAccounts = [
-        ...DummyData.admin,
-        ...DummyData.guru,
-        ...DummyData.orangTua,
-      ];
-
-      Map<String, dynamic>? matchedUser;
-
-      for (final account in legacyAccounts) {
-        if (account['hp'] == phone && account['password'] == password) {
-          matchedUser = account;
-          break;
-        }
-      }
-
-      if (matchedUser != null) {
-        final role = (matchedUser['role'] ?? '').toString();
-
-        if (role == 'Admin') {
-          _navigateToDashboard('Admin');
-        } else if (role.startsWith('Guru')) {
-          _navigateToDashboard('Guru');
-        } else if (role == 'Orang Tua') {
-          _navigateToDashboard('Orang Tua');
-        } else {
-          _showLoginError('Role pengguna tidak dikenali.');
-        }
+      if (!result.success || result.dashboardRoute == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(result.errorMessage ?? 'Login gagal.'),
+            backgroundColor: Colors.redAccent,
+          ),
+        );
         return;
       }
 
-      _showLoginError(
-        'Nomor HP atau Password salah / belum terdaftar!',
+      final roleLabel = result.role == 'admin'
+          ? 'Admin'
+          : result.role == 'guru'
+              ? 'Guru'
+              : 'Orang Tua';
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Login berhasil sebagai $roleLabel'),
+          backgroundColor: Colors.green,
+        ),
       );
+
+      Navigator.pushReplacementNamed(context, result.dashboardRoute!);
     } catch (e) {
-      debugPrint('Login error: $e');
-      _showLoginError(
-        'Terjadi kesalahan saat login. Coba lagi.',
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Terjadi kesalahan saat login: $e'),
+          backgroundColor: Colors.redAccent,
+        ),
       );
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
     }
-  }
-
-  void _showLoginError(String message) {
-    if (!mounted) return;
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
-  }
-
-  void _navigateToDashboard(String role) {
-    if (!mounted) return;
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Login berhasil sebagai $role')),
-    );
-
-    late final Widget dashboard;
-
-    switch (role) {
-      case 'Admin':
-        dashboard = const DashboardAdminScreen();
-        break;
-
-      case 'Guru':
-        dashboard = const DashboardGuruScreen();
-        break;
-
-      case 'Orang Tua':
-        dashboard = const DashboardParentScreen();
-        break;
-
-      default:
-        _showLoginError('Dashboard tidak ditemukan.');
-        return;
-    }
-
-    Navigator.pushReplacement(
-      context,
-      MaterialPageRoute(builder: (_) => dashboard),
-    );
   }
 
   @override
@@ -177,7 +76,6 @@ class _LoginScreenState extends State<LoginScreen> {
       backgroundColor: Colors.white,
       body: Stack(
         children: [
-          // 1. ELEMEN HIASAN BACKGROUND
           Positioned(
             top: -50,
             left: -50,
@@ -199,18 +97,6 @@ class _LoginScreenState extends State<LoginScreen> {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: const Color(0xFFE3EEFF).withValues(alpha: 0.5),
-              ),
-            ),
-          ),
-          Positioned(
-            top: MediaQuery.of(context).size.height * 0.42,
-            right: -30,
-            child: Container(
-              width: 110,
-              height: 110,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: const Color(0xFFD4E5FF).withValues(alpha: 0.6),
               ),
             ),
           ),
@@ -238,8 +124,6 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
             ),
           ),
-
-          // 2. KONTEN UTAMA
           SafeArea(
             child: SingleChildScrollView(
               padding: const EdgeInsets.symmetric(horizontal: 24.0),
@@ -265,7 +149,8 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                   const SizedBox(height: 4),
                   const Text(
-                    'Aplikasi Pengelolaan Pelanggaran Siswa',
+                    'Digitalisasi Administrasi Monitoring dan Pendampingan',
+                    textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
@@ -297,17 +182,17 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                   ),
                   const SizedBox(height: 26),
-
-                  // Input Nomor HP
                   TextField(
                     controller: _phoneController,
                     keyboardType: TextInputType.phone,
                     decoration: InputDecoration(
-                      hintText: 'Nomor HP (contoh: 08123456789)',
-                      hintStyle: TextStyle(
-                          color: Colors.grey.shade400, fontSize: 13.5),
-                      prefixIcon: const Icon(Icons.smartphone_rounded,
-                          color: Color(0xFF2C7DEB)),
+                      hintText: 'Nomor HP (contoh: 081234567890)',
+                      hintStyle:
+                          TextStyle(color: Colors.grey.shade400, fontSize: 13.5),
+                      prefixIcon: const Icon(
+                        Icons.smartphone_rounded,
+                        color: Color(0xFF2C7DEB),
+                      ),
                       filled: true,
                       fillColor: Colors.white,
                       contentPadding: const EdgeInsets.symmetric(vertical: 16),
@@ -318,22 +203,24 @@ class _LoginScreenState extends State<LoginScreen> {
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(14),
                         borderSide: const BorderSide(
-                            color: Color(0xFF2C7DEB), width: 1.5),
+                          color: Color(0xFF2C7DEB),
+                          width: 1.5,
+                        ),
                       ),
                     ),
                   ),
                   const SizedBox(height: 14),
-
-                  // Input Password
                   TextField(
                     controller: _passwordController,
                     obscureText: !_isPasswordVisible,
                     decoration: InputDecoration(
                       hintText: 'Password',
-                      hintStyle: TextStyle(
-                          color: Colors.grey.shade400, fontSize: 13.5),
-                      prefixIcon: const Icon(Icons.lock_outline_rounded,
-                          color: Color(0xFF2C7DEB)),
+                      hintStyle:
+                          TextStyle(color: Colors.grey.shade400, fontSize: 13.5),
+                      prefixIcon: const Icon(
+                        Icons.lock_outline_rounded,
+                        color: Color(0xFF2C7DEB),
+                      ),
                       suffixIcon: IconButton(
                         icon: Icon(
                           _isPasswordVisible
@@ -342,9 +229,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           color: Colors.grey,
                         ),
                         onPressed: () {
-                          setState(() {
-                            _isPasswordVisible = !_isPasswordVisible;
-                          });
+                          setState(() => _isPasswordVisible = !_isPasswordVisible);
                         },
                       ),
                       filled: true,
@@ -357,13 +242,13 @@ class _LoginScreenState extends State<LoginScreen> {
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(14),
                         borderSide: const BorderSide(
-                            color: Color(0xFF2C7DEB), width: 1.5),
+                          color: Color(0xFF2C7DEB),
+                          width: 1.5,
+                        ),
                       ),
                     ),
                   ),
                   const SizedBox(height: 24),
-
-                  // Tombol Masuk
                   Container(
                     width: double.infinity,
                     height: 50,
@@ -381,7 +266,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       ],
                     ),
                     child: ElevatedButton(
-                      onPressed: _handleLogin,
+                      onPressed: _isLoading ? null : _handleLogin,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Colors.transparent,
                         shadowColor: Colors.transparent,
@@ -389,20 +274,30 @@ class _LoginScreenState extends State<LoginScreen> {
                           borderRadius: BorderRadius.circular(25),
                         ),
                       ),
-                      child: const Text(
-                        'Masuk',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
-                        ),
-                      ),
+                      child: _isLoading
+                          ? const SizedBox(
+                              width: 22,
+                              height: 22,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Text(
+                              'Masuk',
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.white,
+                              ),
+                            ),
                     ),
                   ),
                   const SizedBox(height: 14),
-
                   TextButton(
-                    onPressed: () {},
+                    onPressed: () {
+                      Navigator.pushNamed(context, '/lupa_password');
+                    },
                     child: const Text(
                       'Lupa Password?',
                       style: TextStyle(
@@ -412,8 +307,6 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                   ),
                   const SizedBox(height: 12),
-
-                  // Link ke Pemilihan Jenis Akun (Register)
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
@@ -423,12 +316,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                       GestureDetector(
                         onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => const RegisterTypeScreen(),
-                            ),
-                          );
+                          Navigator.pushNamed(context, '/register');
                         },
                         child: const Text(
                           'Daftar Sekarang',
@@ -455,17 +343,19 @@ class _LoginScreenState extends State<LoginScreen> {
 class BottomWaveClipperBack extends CustomClipper<Path> {
   @override
   Path getClip(Size size) {
-    var path = Path();
-    path.lineTo(0, size.height * 0.15);
-    var firstControlPoint = Offset(size.width * 0.35, size.height * 0.65);
-    var firstEndPoint = Offset(size.width * 0.7, size.height * 0.25);
-    var secondControlPoint = Offset(size.width * 0.88, size.height * 0.05);
-    var secondEndPoint = Offset(size.width, size.height * 0.35);
-
-    path.quadraticBezierTo(firstControlPoint.dx, firstControlPoint.dy,
-        firstEndPoint.dx, firstEndPoint.dy);
-    path.quadraticBezierTo(secondControlPoint.dx, secondControlPoint.dy,
-        secondEndPoint.dx, secondEndPoint.dy);
+    final path = Path()..lineTo(0, size.height * 0.15);
+    path.quadraticBezierTo(
+      size.width * 0.35,
+      size.height * 0.65,
+      size.width * 0.7,
+      size.height * 0.25,
+    );
+    path.quadraticBezierTo(
+      size.width * 0.88,
+      size.height * 0.05,
+      size.width,
+      size.height * 0.35,
+    );
     path.lineTo(size.width, size.height);
     path.lineTo(0, size.height);
     path.close();
@@ -479,17 +369,19 @@ class BottomWaveClipperBack extends CustomClipper<Path> {
 class BottomWaveClipperFront extends CustomClipper<Path> {
   @override
   Path getClip(Size size) {
-    var path = Path();
-    path.lineTo(0, size.height * 0.55);
-    var firstControlPoint = Offset(size.width * 0.3, size.height * 0.1);
-    var firstEndPoint = Offset(size.width * 0.62, size.height * 0.45);
-    var secondControlPoint = Offset(size.width * 0.85, size.height * 0.7);
-    var secondEndPoint = Offset(size.width, size.height * 0.3);
-
-    path.quadraticBezierTo(firstControlPoint.dx, firstControlPoint.dy,
-        firstEndPoint.dx, firstEndPoint.dy);
-    path.quadraticBezierTo(secondControlPoint.dx, secondControlPoint.dy,
-        secondEndPoint.dx, secondEndPoint.dy);
+    final path = Path()..lineTo(0, size.height * 0.55);
+    path.quadraticBezierTo(
+      size.width * 0.3,
+      size.height * 0.1,
+      size.width * 0.62,
+      size.height * 0.45,
+    );
+    path.quadraticBezierTo(
+      size.width * 0.85,
+      size.height * 0.7,
+      size.width,
+      size.height * 0.3,
+    );
     path.lineTo(size.width, size.height);
     path.lineTo(0, size.height);
     path.close();
