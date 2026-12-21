@@ -1,13 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Latar belakang gradasi tanpa logo terpisah agar menyatu mulus dengan SplashScreen Flutter -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item>
-        <shape android:shape="rectangle">
-            <gradient
-                android:angle="270"
-                android:startColor="#5CA4F6"
-                android:endColor="#246BCE"
-                android:type="linear" />
-        </shape>
-    </item>
+    <item android:drawable="@android:color/white" />
 </layer-list>
