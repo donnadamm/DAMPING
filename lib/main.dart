@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/date_symbol_data_local.dart';
-
 import 'core/theme/app_theme.dart';
-import 'screens/splash_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/lupa_password_screen.dart';
 import 'screens/register_screen.dart';
@@ -13,6 +11,7 @@ import 'screens/rekap_screen.dart';
 import 'screens/rekap_guru_screen.dart';
 import 'screens/pengaturan_screen.dart';
 import 'screens/kelola_jenis_pelanggaran_screen.dart';
+import 'screens/splash_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();

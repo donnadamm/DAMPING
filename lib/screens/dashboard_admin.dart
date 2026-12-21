@@ -22,9 +22,7 @@ class _DashboardAdminScreenState extends State<DashboardAdminScreen> {
   Widget build(BuildContext context) {
     final List<Widget> pages = [
       _BerandaAdminContent(
-        onNavigate: (index) {
-          setState(() => _selectedIndex = index);
-        },
+        onNavigate: (index) => setState(() => _selectedIndex = index),
       ),
       const PelanggaranScreen(),
       const RekapScreen(),
@@ -51,9 +49,7 @@ class _DashboardAdminScreenState extends State<DashboardAdminScreen> {
         ),
         child: BottomNavigationBar(
           currentIndex: _selectedIndex,
-          onTap: (index) {
-            setState(() => _selectedIndex = index);
-          },
+          onTap: (index) => setState(() => _selectedIndex = index),
           type: BottomNavigationBarType.fixed,
           backgroundColor: Colors.white,
           selectedItemColor: const Color(0xFF246BCE),
@@ -89,16 +85,10 @@ class _DashboardAdminScreenState extends State<DashboardAdminScreen> {
   }
 }
 
-// ==========================================================
-// KONTEN BERANDA ADMIN
-// ==========================================================
-
 class _BerandaAdminContent extends StatefulWidget {
   final Function(int) onNavigate;
 
-  const _BerandaAdminContent({
-    required this.onNavigate,
-  });
+  const _BerandaAdminContent({required this.onNavigate});
 
   @override
   State<_BerandaAdminContent> createState() => _BerandaAdminContentState();
@@ -117,7 +107,7 @@ class _BerandaAdminContentState extends State<_BerandaAdminContent> {
   bool isLoadingStats = true;
   String? statsError;
 
-  List<Map<String, Object?>> pelanggaranTerbaru = [];
+  List<Map<String, dynamic>> pelanggaranTerbaru = [];
 
   @override
   void initState() {
@@ -139,23 +129,17 @@ class _BerandaAdminContentState extends State<_BerandaAdminContent> {
       final siswaResult = await db.rawQuery(
         'SELECT COUNT(*) AS total FROM students',
       );
-
       final guruResult = await db.rawQuery(
         "SELECT COUNT(*) AS total FROM users "
         "WHERE role = 'guru' AND is_active = 1",
       );
-
       final orangTuaResult = await db.rawQuery(
         "SELECT COUNT(*) AS total FROM users "
         "WHERE role = 'orang_tua' AND is_active = 1",
       );
-
       final pelanggaranResult = await db.rawQuery(
         'SELECT COUNT(*) AS total FROM violations',
       );
-
-      // Mengambil maksimal 3 pelanggaran terbaru.
-      // Nama siswa diambil dari tabel students.
       final terbaruResult = await db.rawQuery('''
         SELECT
           v.id,
@@ -178,8 +162,7 @@ class _BerandaAdminContentState extends State<_BerandaAdminContent> {
         totalGuru = (guruResult.first['total'] as int?) ?? 0;
         totalOrangTua = (orangTuaResult.first['total'] as int?) ?? 0;
         totalPelanggaran = (pelanggaranResult.first['total'] as int?) ?? 0;
-
-        pelanggaranTerbaru = terbaruResult;
+        pelanggaranTerbaru = List<Map<String, dynamic>>.from(terbaruResult);
         isLoadingStats = false;
       });
     } catch (e) {
@@ -189,14 +172,12 @@ class _BerandaAdminContentState extends State<_BerandaAdminContent> {
         isLoadingStats = false;
         statsError = 'Data dashboard gagal dimuat.';
       });
-
       debugPrint('Gagal memuat dashboard: $e');
     }
   }
 
   String _formatTanggal(dynamic value) {
     if (value == null) return '-';
-
     final parsed = DateTime.tryParse(value.toString());
     if (parsed == null) return value.toString();
 
@@ -214,13 +195,11 @@ class _BerandaAdminContentState extends State<_BerandaAdminContent> {
       'Nov',
       'Des',
     ];
-
     return '${parsed.day} ${bulan[parsed.month - 1]} ${parsed.year}';
   }
 
   Color _warnaStatus(String status) {
     final value = status.toLowerCase();
-
     if (value.contains('sp 3') || value.contains('sp-3')) {
       return const Color(0xFFE83E8C);
     }
@@ -246,7 +225,6 @@ class _BerandaAdminContentState extends State<_BerandaAdminContent> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // HEADER ADMIN
                 Container(
                   width: double.infinity,
                   padding: EdgeInsets.only(
@@ -265,15 +243,15 @@ class _BerandaAdminContentState extends State<_BerandaAdminContent> {
                   child: Row(
                     children: [
                       const CircleAvatar(
-                        radius: 28,
+                        radius: 26,
                         backgroundColor: Colors.white,
                         child: Icon(
                           Icons.person,
-                          size: 30,
+                          size: 28,
                           color: primaryBlue,
                         ),
                       ),
-                      const SizedBox(width: 16),
+                      const SizedBox(width: 14),
                       const Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -286,11 +264,11 @@ class _BerandaAdminContentState extends State<_BerandaAdminContent> {
                                 color: Colors.white,
                               ),
                             ),
-                            SizedBox(height: 4),
+                            SizedBox(height: 3),
                             Text(
                               'Administrator Sekolah',
                               style: TextStyle(
-                                fontSize: 14,
+                                fontSize: 13,
                                 color: Colors.white70,
                               ),
                             ),
@@ -321,17 +299,15 @@ class _BerandaAdminContentState extends State<_BerandaAdminContent> {
                     ],
                   ),
                 ),
-
-                // KARTU STATISTIK
                 Transform.translate(
-                  offset: const Offset(0, -30),
+                  offset: const Offset(0, -28),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 20),
                     child: LayoutBuilder(
                       builder: (context, constraints) {
-                        const spacing = 16.0;
+                        const spacing = 14.0;
                         final cardWidth = (constraints.maxWidth - spacing) / 2;
-                        final cardHeight = cardWidth * 0.82;
+                        final cardHeight = cardWidth * 0.80;
 
                         return Wrap(
                           spacing: spacing,
@@ -418,8 +394,6 @@ class _BerandaAdminContentState extends State<_BerandaAdminContent> {
                     ),
                   ),
                 ),
-
-                // JUDUL PELANGGARAN TERBARU
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
                   child: Row(
@@ -448,8 +422,6 @@ class _BerandaAdminContentState extends State<_BerandaAdminContent> {
                     ],
                   ),
                 ),
-
-                // STATUS MEMUAT / ERROR / DAFTAR PELANGGARAN
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 20),
                   child: Builder(
@@ -457,9 +429,7 @@ class _BerandaAdminContentState extends State<_BerandaAdminContent> {
                       if (isLoadingStats) {
                         return const Padding(
                           padding: EdgeInsets.all(24),
-                          child: Center(
-                            child: CircularProgressIndicator(),
-                          ),
+                          child: Center(child: CircularProgressIndicator()),
                         );
                       }
 
@@ -495,9 +465,7 @@ class _BerandaAdminContentState extends State<_BerandaAdminContent> {
                               const SizedBox(height: 8),
                               Text(
                                 'Belum ada data pelanggaran.',
-                                style: TextStyle(
-                                  color: Colors.grey.shade600,
-                                ),
+                                style: TextStyle(color: Colors.grey.shade600),
                               ),
                             ],
                           ),
@@ -529,8 +497,7 @@ class _BerandaAdminContentState extends State<_BerandaAdminContent> {
                     },
                   ),
                 ),
-
-                const SizedBox(height: 30),
+                const SizedBox(height: 28),
               ],
             ),
           ),
@@ -539,7 +506,6 @@ class _BerandaAdminContentState extends State<_BerandaAdminContent> {
     );
   }
 
-  // KARTU STATISTIK
   Widget _buildStatCard({
     required String title,
     required String count,
@@ -549,7 +515,7 @@ class _BerandaAdminContentState extends State<_BerandaAdminContent> {
   }) {
     return Material(
       color: Colors.white,
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(18),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
@@ -575,11 +541,7 @@ class _BerandaAdminContentState extends State<_BerandaAdminContent> {
                     ),
                   ),
                   const SizedBox(width: 6),
-                  Icon(
-                    icon,
-                    color: iconColor,
-                    size: 23,
-                  ),
+                  Icon(icon, color: iconColor, size: 22),
                 ],
               ),
               const SizedBox(height: 10),
@@ -598,7 +560,6 @@ class _BerandaAdminContentState extends State<_BerandaAdminContent> {
     );
   }
 
-  // ITEM PELANGGARAN TERBARU
   Widget _buildViolationItem(
     String initial,
     String name,
@@ -615,8 +576,8 @@ class _BerandaAdminContentState extends State<_BerandaAdminContent> {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
-            blurRadius: 5,
+            color: Colors.black.withValues(alpha: 0.03),
+            blurRadius: 6,
             offset: const Offset(0, 2),
           ),
         ],
@@ -625,12 +586,12 @@ class _BerandaAdminContentState extends State<_BerandaAdminContent> {
         children: [
           CircleAvatar(
             radius: 22,
-            backgroundColor: const Color(0xFF246BCE).withValues(alpha: 0.1),
+            backgroundColor: primaryBlue.withValues(alpha: 0.1),
             child: Text(
               initial,
               style: const TextStyle(
                 fontWeight: FontWeight.bold,
-                color: Color(0xFF246BCE),
+                color: primaryBlue,
                 fontSize: 16,
               ),
             ),
@@ -647,7 +608,7 @@ class _BerandaAdminContentState extends State<_BerandaAdminContent> {
                   style: const TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 14,
-                    color: Color(0xFF163B75),
+                    color: deepBlue,
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -664,10 +625,7 @@ class _BerandaAdminContentState extends State<_BerandaAdminContent> {
           ),
           const SizedBox(width: 8),
           Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 10,
-              vertical: 6,
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             decoration: BoxDecoration(
               color: statusBg,
               borderRadius: BorderRadius.circular(20),

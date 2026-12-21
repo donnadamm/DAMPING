@@ -1,8 +1,18 @@
 import 'package:flutter/material.dart';
 import 'login_screen.dart';
+import 'notifikasi_parent_screen.dart';
 
-class ProfilParentScreen extends StatelessWidget {
+class ProfilParentScreen extends StatefulWidget {
   const ProfilParentScreen({super.key});
+
+  @override
+  State<ProfilParentScreen> createState() => _ProfilParentScreenState();
+}
+
+class _ProfilParentScreenState extends State<ProfilParentScreen> {
+  String _nama = 'Ibu Sari';
+  String _noHp = '081234567890';
+  bool _notifAlert = true;
 
   @override
   Widget build(BuildContext context) {
@@ -13,8 +23,10 @@ class ProfilParentScreen extends StatelessWidget {
         backgroundColor: Colors.white,
         foregroundColor: const Color(0xFF163B75),
         elevation: 0,
-        title: const Text('Profil',
-            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+        title: const Text(
+          'Profil',
+          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+        ),
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(1),
           child: Container(color: Colors.grey.shade200, height: 1),
@@ -29,7 +41,8 @@ class ProfilParentScreen extends StatelessWidget {
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
-                    colors: [Color(0xFF2C7DEB), Color(0xFF1E56A0)]),
+                  colors: [Color(0xFF2C7DEB), Color(0xFF1E56A0)],
+                ),
                 borderRadius: BorderRadius.circular(20),
               ),
               child: Row(
@@ -37,53 +50,98 @@ class ProfilParentScreen extends StatelessWidget {
                   const CircleAvatar(
                     radius: 35,
                     backgroundColor: Colors.white,
-                    backgroundImage: NetworkImage(
-                        'https://cdn-icons-png.flaticon.com/512/3135/3135715.png'),
+                    child: Icon(
+                      Icons.family_restroom_rounded,
+                      size: 36,
+                      color: Color(0xFF2C7DEB),
+                    ),
                   ),
                   const SizedBox(width: 16),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('Ibu Sari',
-                            style: TextStyle(
-                                fontSize: 20,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.white)),
+                        Text(
+                          _nama,
+                          style: const TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.white,
+                          ),
+                        ),
                         const SizedBox(height: 4),
-                        const Text('Orang Tua/Wali',
-                            style:
-                                TextStyle(fontSize: 13, color: Colors.white70)),
+                        const Text(
+                          'Orang Tua/Wali',
+                          style: TextStyle(fontSize: 13, color: Colors.white70),
+                        ),
                         const SizedBox(height: 12),
                         ElevatedButton(
-                          onPressed: () {},
+                          onPressed: _showEditProfil,
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.white.withValues(alpha: 0.2),
+                            backgroundColor:
+                                Colors.white.withValues(alpha: 0.2),
                             elevation: 0,
                             shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(10)),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 16, vertical: 8),
+                              horizontal: 16,
+                              vertical: 8,
+                            ),
                             minimumSize: Size.zero,
                           ),
-                          child: const Text('Edit Profil',
-                              style:
-                                  TextStyle(color: Colors.white, fontSize: 12)),
-                        )
+                          child: const Text(
+                            'Edit Profil',
+                            style: TextStyle(color: Colors.white, fontSize: 12),
+                          ),
+                        ),
                       ],
                     ),
-                  )
+                  ),
                 ],
               ),
             ),
             const SizedBox(height: 30),
 
             // Menu Options
-            _buildMenuItem(Icons.person_outline, 'Data Anak'),
-            _buildMenuItem(Icons.notifications_outlined, 'Riwayat Notifikasi'),
-            _buildMenuItem(Icons.settings_outlined, 'Pengaturan Aplikasi'),
-            _buildMenuItem(Icons.help_outline, 'Bantuan & Panduan'),
-            _buildMenuItem(Icons.info_outline, 'Tentang DAMPING'),
+            _buildMenuItem(
+              Icons.person_outline,
+              'Data Anak',
+              onTap: () => _showInfoDialog(
+                'Data Anak',
+                'Nama: Andi Pratama\nKelas: X RPL 1\nTotal Skor: 35 Poin\nStatus: SP 1',
+              ),
+            ),
+            _buildMenuItem(
+              Icons.notifications_outlined,
+              'Riwayat Notifikasi',
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const NotifikasiParentScreen(),
+                  ),
+                );
+              },
+            ),
+            _buildMenuItem(
+              Icons.settings_outlined,
+              'Pengaturan Aplikasi',
+              onTap: _showPengaturanAplikasi,
+            ),
+            _buildMenuItem(
+              Icons.help_outline,
+              'Bantuan & Panduan',
+              onTap: _showBantuan,
+            ),
+            _buildMenuItem(
+              Icons.info_outline,
+              'Tentang DAMPING',
+              onTap: () => _showInfoDialog(
+                'Tentang DAMPING',
+                'DAMPING v1.0.0\n\nDigitalisasi Administrasi Monitoring dan Pendampingan untuk orang tua/wali siswa.',
+              ),
+            ),
 
             const SizedBox(height: 30),
 
@@ -94,15 +152,19 @@ class ProfilParentScreen extends StatelessWidget {
               child: OutlinedButton.icon(
                 onPressed: () => _showLogoutDialog(context),
                 icon: const Icon(Icons.logout, color: Colors.redAccent),
-                label: const Text('Keluar',
-                    style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.redAccent)),
+                label: const Text(
+                  'Keluar',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.redAccent,
+                  ),
+                ),
                 style: OutlinedButton.styleFrom(
                   side: const BorderSide(color: Colors.redAccent, width: 1.5),
                   shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12)),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
               ),
             ),
@@ -113,7 +175,11 @@ class ProfilParentScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildMenuItem(IconData icon, String title) {
+  Widget _buildMenuItem(
+    IconData icon,
+    String title, {
+    required VoidCallback onTap,
+  }) {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
@@ -121,21 +187,345 @@ class ProfilParentScreen extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-              color: Colors.black.withValues(alpha: 0.02),
-              blurRadius: 5,
-              offset: const Offset(0, 2))
+            color: Colors.black.withValues(alpha: 0.02),
+            blurRadius: 5,
+            offset: const Offset(0, 2),
+          ),
         ],
       ),
       child: ListTile(
         leading: Icon(icon, color: const Color(0xFF2C7DEB)),
-        title: Text(title,
+        title: Text(
+          title,
+          style: const TextStyle(
+            fontWeight: FontWeight.w600,
+            fontSize: 14,
+            color: Color(0xFF163B75),
+          ),
+        ),
+        trailing: const Icon(
+          Icons.arrow_forward_ios_rounded,
+          color: Colors.grey,
+          size: 16,
+        ),
+        onTap: onTap,
+      ),
+    );
+  }
+
+  void _showEditProfil() {
+    final namaCtrl = TextEditingController(text: _nama);
+    final hpCtrl = TextEditingController(text: _noHp);
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: EdgeInsets.only(
+            left: 20,
+            right: 20,
+            top: 20,
+            bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Edit Profil',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF163B75),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: namaCtrl,
+                  decoration: const InputDecoration(labelText: 'Nama Lengkap'),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: hpCtrl,
+                  keyboardType: TextInputType.phone,
+                  decoration: const InputDecoration(labelText: 'Nomor HP'),
+                ),
+                const SizedBox(height: 20),
+                SizedBox(
+                  width: double.infinity,
+                  height: 48,
+                  child: ElevatedButton(
+                    onPressed: () {
+                      setState(() {
+                        if (namaCtrl.text.trim().isNotEmpty) {
+                          _nama = namaCtrl.text.trim();
+                        }
+                        _noHp = hpCtrl.text.trim();
+                      });
+                      Navigator.pop(ctx);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Profil berhasil diperbarui'),
+                          backgroundColor: Colors.green,
+                        ),
+                      );
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF2C7DEB),
+                    ),
+                    child: const Text(
+                      'Simpan',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showPengaturanAplikasi() {
+    showModalBottomSheet(
+      context: context,
+      useSafeArea: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: StatefulBuilder(
+          builder: (ctx, setModalState) => Padding(
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Pengaturan Aplikasi',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF163B75),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Notifikasi Alert Pelanggaran'),
+                  value: _notifAlert,
+                  onChanged: (v) {
+                    setModalState(() => _notifAlert = v);
+                    setState(() => _notifAlert = v);
+                  },
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showBantuan() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Bantuan & Panduan',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF163B75),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Panduan pemantauan kedisiplinan anak di aplikasi DAMPING serta kontak resmi layanan sekolah.',
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: Colors.grey.shade600,
+                    height: 1.4,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                _buildGuideCard(
+                  '1. Pemantauan Poin & Status SP',
+                  'Periksa Beranda secara berkala untuk melihat total poin pelanggaran anak dan status Surat Peringatan (SP).',
+                ),
+                const SizedBox(height: 10),
+                _buildGuideCard(
+                  '2. Notifikasi & Riwayat Pelanggaran',
+                  'Buka tab Notifikasi atau Riwayat untuk membaca rincian pelanggaran, waktu kejadian, serta poin yang diberikan.',
+                ),
+                const SizedBox(height: 10),
+                _buildGuideCard(
+                  '3. Koordinasi dengan Pihak Sekolah',
+                  'Jika terdapat ketidaksesuaian data anak atau Anda memerlukan pendampingan lebih lanjut, silakan hubungi admin atau wali kelas.',
+                ),
+                const SizedBox(height: 18),
+                const Text(
+                  'Hubungi Layanan Sekolah',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF163B75),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                _buildContactRow(
+                  Icons.phone_outlined,
+                  'WhatsApp / Telp Admin',
+                  '0812-3456-7890',
+                ),
+                const SizedBox(height: 8),
+                _buildContactRow(
+                  Icons.email_outlined,
+                  'Email Resmi',
+                  'admin@damping.sch.id',
+                ),
+                const SizedBox(height: 8),
+                _buildContactRow(
+                  Icons.camera_alt_outlined,
+                  'Instagram',
+                  '@damping.sekolah',
+                ),
+                const SizedBox(height: 8),
+                _buildContactRow(
+                  Icons.schedule_outlined,
+                  'Jam Layanan',
+                  'Senin–Jumat, 07.30–15.00 WIB',
+                ),
+                const SizedBox(height: 20),
+                SizedBox(
+                  width: double.infinity,
+                  height: 46,
+                  child: ElevatedButton(
+                    onPressed: () => Navigator.pop(ctx),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF2C7DEB),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    child: const Text(
+                      'Tutup',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildGuideCard(String title, String desc) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF5F8FC),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
             style: const TextStyle(
-                fontWeight: FontWeight.w600,
-                fontSize: 14,
-                color: Color(0xFF163B75))),
-        trailing: const Icon(Icons.arrow_forward_ios_rounded,
-            color: Colors.grey, size: 16),
-        onTap: () {},
+              fontWeight: FontWeight.bold,
+              fontSize: 13.5,
+              color: Color(0xFF163B75),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            desc,
+            style: TextStyle(
+              fontSize: 12.5,
+              color: Colors.grey.shade700,
+              height: 1.4,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildContactRow(IconData icon, String label, String value) {
+    return Row(
+      children: [
+        Icon(icon, size: 18, color: const Color(0xFF2C7DEB)),
+        const SizedBox(width: 10),
+        Text(
+          '$label: ',
+          style: const TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w600,
+            color: Color(0xFF163B75),
+          ),
+        ),
+        Expanded(
+          child: Text(
+            value,
+            style: TextStyle(fontSize: 12.5, color: Colors.grey.shade700),
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ],
+    );
+  }
+
+  void _showInfoDialog(String title, String content) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Text(
+          title,
+          style: const TextStyle(
+            fontWeight: FontWeight.bold,
+            color: Color(0xFF163B75),
+          ),
+        ),
+        content: Text(content),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Tutup'),
+          ),
+        ],
       ),
     );
   }
@@ -144,27 +534,33 @@ class ProfilParentScreen extends StatelessWidget {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Konfirmasi',
-            style: TextStyle(
-                fontWeight: FontWeight.bold, color: Color(0xFF163B75))),
+        title: const Text(
+          'Konfirmasi',
+          style: TextStyle(
+            fontWeight: FontWeight.bold,
+            color: Color(0xFF163B75),
+          ),
+        ),
         content: const Text('Apakah Anda yakin ingin keluar dari akun ini?'),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Batal', style: TextStyle(color: Colors.grey))),
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Batal', style: TextStyle(color: Colors.grey)),
+          ),
           ElevatedButton(
             onPressed: () {
               Navigator.pushAndRemoveUntil(
-                  context,
-                  MaterialPageRoute(builder: (context) => const LoginScreen()),
-                  (route) => false);
+                context,
+                MaterialPageRoute(builder: (context) => const LoginScreen()),
+                (route) => false,
+              );
             },
             style: ElevatedButton.styleFrom(backgroundColor: Colors.redAccent),
             child: const Text('Keluar', style: TextStyle(color: Colors.white)),
           ),
         ],
       ),
-    );
+    ); 
   }
 }
