@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'login_screen.dart';
+import '../services/auth_service.dart';
+import '../services/local_database.dart';
 
 class ProfilGuruScreen extends StatefulWidget {
   const ProfilGuruScreen({super.key});
@@ -12,6 +14,8 @@ class _ProfilGuruScreenState extends State<ProfilGuruScreen> {
   static const Color _primaryBlue = Color(0xFF2C7DEB);
   static const Color _deepBlue = Color(0xFF163B75);
   static const Color _softBg = Color(0xFFF5F8FC);
+
+  int? _userId;
 
   // Data Guru (bisa dihubungkan ke LocalDatabase / AuthService nanti)
   String _nama = 'Bu Dona';
@@ -612,7 +616,7 @@ class _ProfilGuruScreenState extends State<ProfilGuruScreen> {
                     width: double.infinity,
                     height: 48,
                     child: ElevatedButton(
-                      onPressed: () {
+                      onPressed: () async {
                         if (lamaCtrl.text.isEmpty ||
                             baruCtrl.text.length < 6 ||
                             baruCtrl.text != konfCtrl.text) {
@@ -625,6 +629,55 @@ class _ProfilGuruScreenState extends State<ProfilGuruScreen> {
                           );
                           return;
                         }
+
+                        final hashedNewPassword =
+                            AuthService.instance.hashPassword(baruCtrl.text);
+
+                        if (_userId != null) {
+                          await LocalDatabase.instance.updateById(
+                            'users',
+                            _userId!,
+                            <String, Object?>{
+                              'password_hash': hashedNewPassword,
+                            },
+                          );
+                        } else {
+                          final db = await LocalDatabase.instance.database;
+                          final existing = await db.query(
+                            'users',
+                            columns: ['id'],
+                            where: 'phone = ?',
+                            whereArgs: [_noHp.trim()],
+                            limit: 1,
+                          );
+
+                          if (existing.isNotEmpty) {
+                            final existingId = existing.first['id'] as int;
+                            await LocalDatabase.instance.updateById(
+                              'users',
+                              existingId,
+                              <String, Object?>{
+                                'password_hash': hashedNewPassword,
+                              },
+                            );
+                            _userId = existingId;
+                          } else {
+                            final newId =
+                                await db.insert('users', <String, Object?>{
+                              'name': _nama,
+                              'phone': _noHp.trim(),
+                              'password_hash': hashedNewPassword,
+                              'role': 'guru',
+                              'identity_number': _nip == '-' ? null : _nip,
+                              'position': _jabatan,
+                              'is_active': 1,
+                              'created_at': DateTime.now().toIso8601String(),
+                            });
+                            _userId = newId;
+                          }
+                        }
+
+                        if (!mounted || !ctx.mounted) return;
                         Navigator.pop(ctx);
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(
