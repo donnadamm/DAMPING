@@ -54,6 +54,31 @@ class AuthService {
 
       if (storedPassword == hashedInput || storedPassword == password) {
         final role = (user['role'] ?? '').toString();
+        int? studentId = (user['student_id'] as num?)?.toInt();
+
+        // Otomatis hubungkan ke siswa pertama jika role orang_tua belum punya student_id
+        if (role == 'orang_tua' && studentId == null) {
+          final students = await db.query(
+            'students',
+            columns: ['id'],
+            orderBy: 'id ASC',
+            limit: 1,
+          );
+
+          if (students.isNotEmpty) {
+            studentId = (students.first['id'] as num?)?.toInt();
+
+            if (studentId != null) {
+              await db.update(
+                'users',
+                {'student_id': studentId},
+                where: 'id = ?',
+                whereArgs: [user['id']],
+              );
+            }
+          }
+        }
+
         SessionService.instance.setSession(
           UserSession(
             id: (user['id'] as num?)?.toInt(),
@@ -63,7 +88,7 @@ class AuthService {
             identityNumber: user['identity_number']?.toString(),
             position: user['position']?.toString(),
             classId: (user['class_id'] as num?)?.toInt(),
-            studentId: (user['student_id'] as num?)?.toInt(),
+            studentId: studentId,
             isLegacy: false,
           ),
         );
@@ -96,12 +121,29 @@ class AuthService {
                 ? 'guru'
                 : 'orang_tua';
 
+        int? legacyStudentId;
+
+        // Hubungkan juga akun orang tua DummyData ke siswa pertama di SQLite
+        if (normalizedRole == 'orang_tua') {
+          final students = await db.query(
+            'students',
+            columns: ['id'],
+            orderBy: 'id ASC',
+            limit: 1,
+          );
+
+          if (students.isNotEmpty) {
+            legacyStudentId = (students.first['id'] as num?)?.toInt();
+          }
+        }
+
         SessionService.instance.setSession(
           UserSession(
             name: (account['nama'] ?? '').toString(),
             phone: trimmedPhone,
             role: normalizedRole,
             position: rawRole.startsWith('Guru') ? rawRole : null,
+            studentId: legacyStudentId,
             isLegacy: true,
           ),
         );
@@ -177,7 +219,8 @@ class AuthService {
     return db.query('classes', orderBy: 'name ASC');
   }
 
-  Future<List<Map<String, Object?>>> getStudentsWithClass({int? classId}) async {
+  Future<List<Map<String, Object?>>> getStudentsWithClass(
+      {int? classId}) async {
     final db = await LocalDatabase.instance.database;
     if (classId != null) {
       return db.rawQuery('''
