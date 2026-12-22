@@ -4,6 +4,7 @@ import 'pelanggaran_screen.dart';
 import 'rekap_guru_screen.dart';
 import 'notifikasi_screen.dart';
 import 'profil_guru_screen.dart';
+import '../services/session_service.dart';
 
 class DashboardGuruScreen extends StatefulWidget {
   const DashboardGuruScreen({super.key});
@@ -240,9 +241,9 @@ class _BerandaGuruContentState extends State<_BerandaGuruContent> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Halo, Bu Dona 👋',
-                style: TextStyle(
+              Text(
+                'Halo, ${SessionService.instance.currentUser?.name ?? 'Guru'} 👋',
+                style: const TextStyle(
                   fontSize: 24,
                   fontWeight: FontWeight.bold,
                   color: _deepBlue,

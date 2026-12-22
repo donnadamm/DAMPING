@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'login_screen.dart';
 import '../services/auth_service.dart';
 import '../services/local_database.dart';
+import '../services/session_service.dart';
 
 class ProfilGuruScreen extends StatefulWidget {
   const ProfilGuruScreen({super.key});
@@ -16,16 +17,17 @@ class _ProfilGuruScreenState extends State<ProfilGuruScreen> {
   static const Color _softBg = Color(0xFFF5F8FC);
 
   int? _userId;
+  bool _isLoadingProfile = true;
 
-  // Data Guru (bisa dihubungkan ke LocalDatabase / AuthService nanti)
-  String _nama = 'Bu Dona';
-  String _nip = '199501012020122001';
-  String _email = 'dona@damping.sch.id';
-  String _noHp = '081234567890';
-  String _alamat = 'Bandar Lampung, Lampung';
-  final String _jabatan = 'Guru - Wali Kelas X RPL 1';
+  // Data Guru dari SessionService / LocalDatabase
+  String _nama = 'Guru';
+  String _nip = '-';
+  String _email = '-';
+  String _noHp = '-';
+  String _alamat = '-';
+  String _jabatan = 'Guru';
   final String _mapel = 'Rekayasa Perangkat Lunak';
-  final String _statusKepegawaian = 'Aktif • Guru Tetap';
+  String _statusKepegawaian = 'Aktif • Guru';
 
   // Pengaturan Notifikasi
   bool _notifPelanggaran = true;
@@ -34,167 +36,257 @@ class _ProfilGuruScreenState extends State<ProfilGuruScreen> {
   bool _notifPengumuman = true;
 
   @override
+  void initState() {
+    super.initState();
+    _loadProfilGuru();
+  }
+
+  Future<void> _loadProfilGuru() async {
+    final sessionUser = SessionService.instance.currentUser;
+    if (sessionUser != null) {
+      _userId = sessionUser.id;
+      _nama = sessionUser.name;
+      _noHp = sessionUser.phone;
+    }
+
+    try {
+      final db = await LocalDatabase.instance.database;
+      Map<String, Object?>? row;
+
+      if (_userId != null) {
+        final rows = await db.query(
+          'users',
+          where: 'id = ?',
+          whereArgs: [_userId],
+          limit: 1,
+        );
+        if (rows.isNotEmpty) row = rows.first;
+      } else if (_noHp != '-' && _noHp.trim().isNotEmpty) {
+        final rows = await db.query(
+          'users',
+          where: 'phone = ?',
+          whereArgs: [_noHp.trim()],
+          limit: 1,
+        );
+        if (rows.isNotEmpty) row = rows.first;
+      }
+
+      if (row != null) {
+        _userId = (row['id'] as num?)?.toInt();
+        final dbName = row['name']?.toString().trim();
+        final dbPhone = row['phone']?.toString().trim();
+        final dbNip = row['identity_number']?.toString().trim();
+        final dbPos = row['position']?.toString().trim();
+        final dbActive = (row['is_active'] as num?)?.toInt() == 1;
+
+        if (dbName != null && dbName.isNotEmpty) _nama = dbName;
+        if (dbPhone != null && dbPhone.isNotEmpty) _noHp = dbPhone;
+        if (dbNip != null && dbNip.isNotEmpty) _nip = dbNip;
+        if (dbPos != null && dbPos.isNotEmpty) _jabatan = dbPos;
+        _statusKepegawaian = dbActive ? 'Aktif • Guru' : 'Nonaktif';
+
+        // Cek apakah kolom opsional ada di baris DB
+        if (row.containsKey('email') && row['email'] != null) {
+          final dbEmail = row['email'].toString().trim();
+          if (dbEmail.isNotEmpty) _email = dbEmail;
+        }
+        if (row.containsKey('address') && row['address'] != null) {
+          final dbAlamat = row['address'].toString().trim();
+          if (dbAlamat.isNotEmpty) _alamat = dbAlamat;
+        }
+      }
+    } catch (e) {
+      debugPrint('Gagal memuat profil guru: $e');
+    }
+
+    if (!mounted) return;
+    setState(() {
+      _isLoadingProfile = false;
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: _softBg,
-      body: SingleChildScrollView(
-        child: Column(
-          children: [
-            // Header Biru Melengkung
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.only(top: 60, bottom: 30),
-              decoration: const BoxDecoration(
-                color: _primaryBlue,
-                borderRadius: BorderRadius.only(
-                  bottomLeft: Radius.circular(30),
-                  bottomRight: Radius.circular(30),
+      body: _isLoadingProfile
+          ? const Center(child: CircularProgressIndicator())
+          : RefreshIndicator(
+              onRefresh: _loadProfilGuru,
+              child: SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                child: Column(
+                  children: [
+                    // Header Biru Melengkung
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.only(top: 60, bottom: 30),
+                      decoration: const BoxDecoration(
+                        color: _primaryBlue,
+                        borderRadius: BorderRadius.only(
+                          bottomLeft: Radius.circular(30),
+                          bottomRight: Radius.circular(30),
+                        ),
+                      ),
+                      child: Column(
+                        children: [
+                          const CircleAvatar(
+                            radius: 45,
+                            backgroundColor: Colors.white,
+                            child: Icon(
+                              Icons.person,
+                              size: 50,
+                              color: _primaryBlue,
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          Text(
+                            _nama,
+                            style: const TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.white,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            _jabatan,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              color: Colors.white70,
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.2),
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: const Text(
+                              'Aktif',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w600,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+
+                    // Daftar Menu Profil
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 24.0),
+                      child: Column(
+                        children: [
+                          _buildMenuItem(
+                            Icons.person_outline,
+                            'Data Pribadi',
+                            subtitle: 'Kelola nama, kontak & alamat',
+                            onTap: _showDataPribadi,
+                          ),
+                          _buildMenuItem(
+                            Icons.school_outlined,
+                            'Informasi Guru',
+                            subtitle: 'NIP/NUPTK, jabatan & mata pelajaran',
+                            onTap: _showInformasiGuru,
+                          ),
+                          _buildMenuItem(
+                            Icons.class_outlined,
+                            'Kelas yang Diampu',
+                            subtitle: 'Daftar kelas & peran binaan',
+                            onTap: _showKelasDiampu,
+                          ),
+                          _buildMenuItem(
+                            Icons.lock_outline,
+                            'Ubah Password',
+                            subtitle: 'Perbarui keamanan akun Anda',
+                            onTap: _showUbahPassword,
+                          ),
+                          _buildMenuItem(
+                            Icons.notifications_none_rounded,
+                            'Pengaturan Notifikasi',
+                            subtitle: 'Atur peringatan pelanggaran & SP',
+                            onTap: _showPengaturanNotifikasi,
+                          ),
+                          _buildMenuItem(
+                            Icons.help_outline,
+                            'Bantuan & Panduan',
+                            subtitle: 'Panduan penggunaan & kontak admin',
+                            onTap: _showBantuan,
+                          ),
+
+                          const SizedBox(height: 28),
+
+                          // Tombol Keluar
+                          SizedBox(
+                            width: double.infinity,
+                            height: 50,
+                            child: OutlinedButton.icon(
+                              onPressed: () => _showLogoutDialog(context),
+                              icon: const Icon(
+                                Icons.logout,
+                                color: Colors.redAccent,
+                              ),
+                              label: const Text(
+                                'Keluar',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.redAccent,
+                                ),
+                              ),
+                              style: OutlinedButton.styleFrom(
+                                side: const BorderSide(
+                                  color: Colors.redAccent,
+                                  width: 1.5,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 36),
+
+                          const Icon(
+                            Icons.school,
+                            color: Colors.grey,
+                            size: 30,
+                          ),
+                          const SizedBox(height: 8),
+                          const Text(
+                            '"Setiap catatan adalah langkah kecil\nmenuju perubahan besar."',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: Colors.grey,
+                              fontStyle: FontStyle.italic,
+                              fontSize: 13,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          const Text(
+                            '— DAMPING —',
+                            style: TextStyle(
+                              color: Colors.grey,
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          const SizedBox(height: 40),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              child: Column(
-                children: [
-                  const CircleAvatar(
-                    radius: 45,
-                    backgroundColor: Colors.white,
-                    child: Icon(Icons.person, size: 50, color: _primaryBlue),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    _nama,
-                    style: const TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    _jabatan,
-                    style: const TextStyle(fontSize: 14, color: Colors.white70),
-                  ),
-                  const SizedBox(height: 10),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.2),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: const Text(
-                      'Aktif',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w600,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
             ),
-            const SizedBox(height: 24),
-
-            // Daftar Menu Profil
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24.0),
-              child: Column(
-                children: [
-                  _buildMenuItem(
-                    Icons.person_outline,
-                    'Data Pribadi',
-                    subtitle: 'Kelola nama, kontak & alamat',
-                    onTap: _showDataPribadi,
-                  ),
-                  _buildMenuItem(
-                    Icons.school_outlined,
-                    'Informasi Guru',
-                    subtitle: 'NIP/NUPTK, jabatan & mata pelajaran',
-                    onTap: _showInformasiGuru,
-                  ),
-                  _buildMenuItem(
-                    Icons.class_outlined,
-                    'Kelas yang Diampu',
-                    subtitle: 'Daftar kelas & peran binaan',
-                    onTap: _showKelasDiampu,
-                  ),
-                  _buildMenuItem(
-                    Icons.lock_outline,
-                    'Ubah Password',
-                    subtitle: 'Perbarui keamanan akun Anda',
-                    onTap: _showUbahPassword,
-                  ),
-                  _buildMenuItem(
-                    Icons.notifications_none_rounded,
-                    'Pengaturan Notifikasi',
-                    subtitle: 'Atur peringatan pelanggaran & SP',
-                    onTap: _showPengaturanNotifikasi,
-                  ),
-                  _buildMenuItem(
-                    Icons.help_outline,
-                    'Bantuan & Panduan',
-                    subtitle: 'Panduan penggunaan & kontak admin',
-                    onTap: _showBantuan,
-                  ),
-
-                  const SizedBox(height: 28),
-
-                  // Tombol Keluar
-                  SizedBox(
-                    width: double.infinity,
-                    height: 50,
-                    child: OutlinedButton.icon(
-                      onPressed: () => _showLogoutDialog(context),
-                      icon: const Icon(Icons.logout, color: Colors.redAccent),
-                      label: const Text(
-                        'Keluar',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.redAccent,
-                        ),
-                      ),
-                      style: OutlinedButton.styleFrom(
-                        side: const BorderSide(
-                          color: Colors.redAccent,
-                          width: 1.5,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 36),
-
-                  const Icon(Icons.school, color: Colors.grey, size: 30),
-                  const SizedBox(height: 8),
-                  const Text(
-                    '"Setiap catatan adalah langkah kecil\nmenuju perubahan besar."',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: Colors.grey,
-                      fontStyle: FontStyle.italic,
-                      fontSize: 13,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    '— DAMPING —',
-                    style: TextStyle(
-                      color: Colors.grey,
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 40),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 
@@ -253,11 +345,12 @@ class _ProfilGuruScreenState extends State<ProfilGuruScreen> {
   // 1. DATA PRIBADI
   // ==========================================
   void _showDataPribadi() {
-    final namaCtrl = TextEditingController(text: _nama);
-    final nipCtrl = TextEditingController(text: _nip);
-    final emailCtrl = TextEditingController(text: _email);
-    final hpCtrl = TextEditingController(text: _noHp);
-    final alamatCtrl = TextEditingController(text: _alamat);
+    final namaCtrl = TextEditingController(text: _nama == 'Guru' ? '' : _nama);
+    final nipCtrl = TextEditingController(text: _nip == '-' ? '' : _nip);
+    final emailCtrl = TextEditingController(text: _email == '-' ? '' : _email);
+    final hpCtrl = TextEditingController(text: _noHp == '-' ? '' : _noHp);
+    final alamatCtrl =
+        TextEditingController(text: _alamat == '-' ? '' : _alamat);
 
     showModalBottomSheet(
       context: context,
@@ -303,29 +396,41 @@ class _ProfilGuruScreenState extends State<ProfilGuruScreen> {
                   controller: emailCtrl,
                   keyboardType: TextInputType.emailAddress,
                   decoration: _inputDecoration(
-                      'Email Sekolah / Aktif', Icons.email_outlined),
+                    'Email Sekolah / Aktif',
+                    Icons.email_outlined,
+                  ),
                 ),
                 const SizedBox(height: 12),
                 TextField(
                   controller: hpCtrl,
                   keyboardType: TextInputType.phone,
                   decoration: _inputDecoration(
-                      'Nomor WhatsApp / HP', Icons.phone_outlined),
+                    'Nomor WhatsApp / HP',
+                    Icons.phone_outlined,
+                  ),
                 ),
                 const SizedBox(height: 12),
                 TextField(
                   controller: alamatCtrl,
                   maxLines: 2,
                   decoration: _inputDecoration(
-                      'Alamat Domisili', Icons.location_on_outlined),
+                    'Alamat Domisili',
+                    Icons.location_on_outlined,
+                  ),
                 ),
                 const SizedBox(height: 20),
                 SizedBox(
                   width: double.infinity,
                   height: 48,
                   child: ElevatedButton(
-                    onPressed: () {
-                      if (namaCtrl.text.trim().isEmpty) {
+                    onPressed: () async {
+                      final newNama = namaCtrl.text.trim();
+                      final newNip = nipCtrl.text.trim();
+                      final newEmail = emailCtrl.text.trim();
+                      final newHp = hpCtrl.text.trim();
+                      final newAlamat = alamatCtrl.text.trim();
+
+                      if (newNama.isEmpty) {
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(
                             content: Text('Nama lengkap tidak boleh kosong'),
@@ -334,20 +439,44 @@ class _ProfilGuruScreenState extends State<ProfilGuruScreen> {
                         );
                         return;
                       }
-                      setState(() {
-                        _nama = namaCtrl.text.trim();
-                        _nip = nipCtrl.text.trim();
-                        _email = emailCtrl.text.trim();
-                        _noHp = hpCtrl.text.trim();
-                        _alamat = alamatCtrl.text.trim();
-                      });
-                      Navigator.pop(ctx);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Data pribadi berhasil diperbarui'),
-                          backgroundColor: Colors.green,
-                        ),
-                      );
+
+                      try {
+                        if (_userId != null) {
+                          await LocalDatabase.instance.updateById(
+                            'users',
+                            _userId!,
+                            <String, Object?>{
+                              'name': newNama,
+                              'phone': newHp,
+                              'identity_number': newNip.isEmpty ? null : newNip,
+                            },
+                          );
+                        }
+
+                        if (!mounted || !ctx.mounted) return;
+                        setState(() {
+                          _nama = newNama;
+                          _nip = newNip.isEmpty ? '-' : newNip;
+                          _email = newEmail.isEmpty ? '-' : newEmail;
+                          _noHp = newHp.isEmpty ? '-' : newHp;
+                          _alamat = newAlamat.isEmpty ? '-' : newAlamat;
+                        });
+                        Navigator.pop(ctx);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Data pribadi berhasil diperbarui'),
+                            backgroundColor: Colors.green,
+                          ),
+                        );
+                      } catch (e) {
+                        if (!mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text('Gagal memperbarui profil: $e'),
+                            backgroundColor: Colors.redAccent,
+                          ),
+                        );
+                      }
                     },
                     style: ElevatedButton.styleFrom(
                       backgroundColor: _primaryBlue,
@@ -404,18 +533,30 @@ class _ProfilGuruScreenState extends State<ProfilGuruScreen> {
                   child: Column(
                     children: [
                       _buildDetailRow(
-                          Icons.person_outline, 'Nama Lengkap', _nama),
+                        Icons.person_outline,
+                        'Nama Lengkap',
+                        _nama,
+                      ),
                       const Divider(height: 20),
                       _buildDetailRow(
-                          Icons.badge_outlined, 'NIP / NUPTK', _nip),
+                        Icons.badge_outlined,
+                        'NIP / NUPTK',
+                        _nip,
+                      ),
                       const Divider(height: 20),
                       _buildDetailRow(Icons.work_outline, 'Jabatan', _jabatan),
                       const Divider(height: 20),
                       _buildDetailRow(
-                          Icons.menu_book_outlined, 'Mata Pelajaran', _mapel),
+                        Icons.menu_book_outlined,
+                        'Mata Pelajaran',
+                        _mapel,
+                      ),
                       const Divider(height: 20),
-                      _buildDetailRow(Icons.verified_outlined, 'Status',
-                          _statusKepegawaian),
+                      _buildDetailRow(
+                        Icons.verified_outlined,
+                        'Status',
+                        _statusKepegawaian,
+                      ),
                       const Divider(height: 20),
                       _buildDetailRow(Icons.email_outlined, 'Email', _email),
                       const Divider(height: 20),
@@ -438,7 +579,9 @@ class _ProfilGuruScreenState extends State<ProfilGuruScreen> {
                     child: const Text(
                       'Tutup',
                       style: TextStyle(
-                          color: Colors.white, fontWeight: FontWeight.bold),
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ),
                 ),
@@ -506,7 +649,9 @@ class _ProfilGuruScreenState extends State<ProfilGuruScreen> {
                     child: const Text(
                       'Tutup',
                       style: TextStyle(
-                          color: Colors.white, fontWeight: FontWeight.bold),
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ),
                 ),
@@ -662,17 +807,19 @@ class _ProfilGuruScreenState extends State<ProfilGuruScreen> {
                             );
                             _userId = existingId;
                           } else {
-                            final newId =
-                                await db.insert('users', <String, Object?>{
-                              'name': _nama,
-                              'phone': _noHp.trim(),
-                              'password_hash': hashedNewPassword,
-                              'role': 'guru',
-                              'identity_number': _nip == '-' ? null : _nip,
-                              'position': _jabatan,
-                              'is_active': 1,
-                              'created_at': DateTime.now().toIso8601String(),
-                            });
+                            final newId = await db.insert(
+                              'users',
+                              <String, Object?>{
+                                'name': _nama,
+                                'phone': _noHp.trim(),
+                                'password_hash': hashedNewPassword,
+                                'role': 'guru',
+                                'identity_number': _nip == '-' ? null : _nip,
+                                'position': _jabatan,
+                                'is_active': 1,
+                                'created_at': DateTime.now().toIso8601String(),
+                              },
+                            );
                             _userId = newId;
                           }
                         }
@@ -744,10 +891,13 @@ class _ProfilGuruScreenState extends State<ProfilGuruScreen> {
                     title: const Text(
                       'Pelanggaran Baru',
                       style: TextStyle(
-                          fontWeight: FontWeight.w600, color: _deepBlue),
+                        fontWeight: FontWeight.w600,
+                        color: _deepBlue,
+                      ),
                     ),
                     subtitle: const Text(
-                        'Notifikasi saat ada catatan pelanggaran siswa baru'),
+                      'Notifikasi saat ada catatan pelanggaran siswa baru',
+                    ),
                     value: _notifPelanggaran,
                     onChanged: (v) {
                       setModalState(() => _notifPelanggaran = v);
@@ -761,10 +911,13 @@ class _ProfilGuruScreenState extends State<ProfilGuruScreen> {
                     title: const Text(
                       'Peringatan Status SP',
                       style: TextStyle(
-                          fontWeight: FontWeight.w600, color: _deepBlue),
+                        fontWeight: FontWeight.w600,
+                        color: _deepBlue,
+                      ),
                     ),
                     subtitle: const Text(
-                        'Pemberitahuan otomatis saat siswa mencapai batas SP'),
+                      'Pemberitahuan otomatis saat siswa mencapai batas SP',
+                    ),
                     value: _notifSP,
                     onChanged: (v) {
                       setModalState(() => _notifSP = v);
@@ -778,10 +931,13 @@ class _ProfilGuruScreenState extends State<ProfilGuruScreen> {
                     title: const Text(
                       'Rekap Harian',
                       style: TextStyle(
-                          fontWeight: FontWeight.w600, color: _deepBlue),
+                        fontWeight: FontWeight.w600,
+                        color: _deepBlue,
+                      ),
                     ),
                     subtitle: const Text(
-                        'Ringkasan pelanggaran kelas setiap sore hari'),
+                      'Ringkasan pelanggaran kelas setiap sore hari',
+                    ),
                     value: _notifRekap,
                     onChanged: (v) {
                       setModalState(() => _notifRekap = v);
@@ -795,10 +951,13 @@ class _ProfilGuruScreenState extends State<ProfilGuruScreen> {
                     title: const Text(
                       'Pengumuman Sekolah',
                       style: TextStyle(
-                          fontWeight: FontWeight.w600, color: _deepBlue),
+                        fontWeight: FontWeight.w600,
+                        color: _deepBlue,
+                      ),
                     ),
                     subtitle: const Text(
-                        'Info pembaruan sistem dan kebijakan tata tertib'),
+                      'Info pembaruan sistem dan kebijakan tata tertib',
+                    ),
                     value: _notifPengumuman,
                     onChanged: (v) {
                       setModalState(() => _notifPengumuman = v);
@@ -1057,7 +1216,10 @@ class _ProfilGuruScreenState extends State<ProfilGuruScreen> {
           Text(
             keterangan,
             style: TextStyle(
-                fontSize: 12.5, color: Colors.grey.shade700, height: 1.4),
+              fontSize: 12.5,
+              color: Colors.grey.shade700,
+              height: 1.4,
+            ),
           ),
         ],
       ),
