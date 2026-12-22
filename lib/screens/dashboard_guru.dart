@@ -6,6 +6,7 @@ import 'notifikasi_screen.dart';
 import 'pelanggaran_screen.dart';
 import 'profil_guru_screen.dart';
 import 'rekap_guru_screen.dart';
+import '../widgets/damping_bottom_nav.dart';
 
 class DashboardGuruScreen extends StatefulWidget {
   const DashboardGuruScreen({super.key});
@@ -41,57 +42,43 @@ class _DashboardGuruScreenState extends State<DashboardGuruScreen> {
 
     return ExitConfirmWrapper(
       selectedIndex: _selectedIndex,
-      onBackToHome: () => _navigateTo(0),
+      onBackToHome: () => setState(() => _selectedIndex = 0),
       child: Scaffold(
         backgroundColor: const Color(0xFFF5F8FC),
         body: IndexedStack(
           index: _selectedIndex,
           children: pages,
         ),
-        bottomNavigationBar: Container(
-          decoration: BoxDecoration(
-            color: Colors.white,
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.05),
-                blurRadius: 10,
-                offset: const Offset(0, -5),
-              ),
-            ],
-          ),
-          child: BottomNavigationBar(
-            currentIndex: _selectedIndex,
-            onTap: _navigateTo,
-            type: BottomNavigationBarType.fixed,
-            backgroundColor: Colors.white,
-            selectedItemColor: const Color(0xFF246BCE),
-            unselectedItemColor: Colors.grey.shade400,
-            showUnselectedLabels: true,
-            selectedFontSize: 11,
-            unselectedFontSize: 11,
-            items: const [
-              BottomNavigationBarItem(
-                icon: Icon(Icons.home_filled),
-                label: 'Beranda',
-              ),
-              BottomNavigationBarItem(
-                icon: Icon(Icons.rule_folder_outlined),
-                label: 'Pelanggaran',
-              ),
-              BottomNavigationBarItem(
-                icon: Icon(Icons.pie_chart_outline),
-                label: 'Rekap',
-              ),
-              BottomNavigationBarItem(
-                icon: Icon(Icons.notifications_none_rounded),
-                label: 'Notifikasi',
-              ),
-              BottomNavigationBarItem(
-                icon: Icon(Icons.person_outline),
-                label: 'Profil',
-              ),
-            ],
-          ),
+        bottomNavigationBar: DampingBottomNav(
+          currentIndex: _selectedIndex,
+          onTap: _navigateTo,
+          items: const [
+            DampingNavItem(
+              icon: Icons.home_outlined,
+              activeIcon: Icons.home_rounded,
+              label: 'Beranda',
+            ),
+            DampingNavItem(
+              icon: Icons.rule_folder_outlined,
+              activeIcon: Icons.rule_folder_rounded,
+              label: 'Pelanggaran',
+            ),
+            DampingNavItem(
+              icon: Icons.pie_chart_outline,
+              activeIcon: Icons.pie_chart_rounded,
+              label: 'Rekap',
+            ),
+            DampingNavItem(
+              icon: Icons.notifications_none_rounded,
+              activeIcon: Icons.notifications_rounded,
+              label: 'Notifikasi',
+            ),
+            DampingNavItem(
+              icon: Icons.person_outline,
+              activeIcon: Icons.person_rounded,
+              label: 'Profil',
+            ),
+          ],
         ),
       ),
     );

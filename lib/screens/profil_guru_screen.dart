@@ -3,6 +3,7 @@ import 'login_screen.dart';
 import '../services/auth_service.dart';
 import '../services/local_database.dart';
 import '../services/session_service.dart';
+import '../widgets/exit_confirm_wrapper.dart';
 
 class ProfilGuruScreen extends StatefulWidget {
   const ProfilGuruScreen({super.key});
@@ -1283,37 +1284,14 @@ class _ProfilGuruScreenState extends State<ProfilGuruScreen> {
     );
   }
 
-  void _showLogoutDialog(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text(
-          'Konfirmasi',
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            color: _deepBlue,
-          ),
-        ),
-        content: const Text('Apakah Anda yakin ingin keluar dari akun ini?'),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Batal', style: TextStyle(color: Colors.grey)),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              Navigator.pushAndRemoveUntil(
-                context,
-                MaterialPageRoute(builder: (context) => const LoginScreen()),
-                (route) => false,
-              );
-            },
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.redAccent),
-            child: const Text('Keluar', style: TextStyle(color: Colors.white)),
-          ),
-        ],
-      ),
-    );
+  Future<void> _showLogoutDialog(BuildContext context) async {
+    final confirm = await showLogoutConfirmDialog(context);
+    if (confirm && context.mounted) {
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(builder: (context) => const LoginScreen()),
+        (route) => false,
+      );
+    }
   }
 }

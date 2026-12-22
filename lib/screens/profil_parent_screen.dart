@@ -4,6 +4,7 @@ import '../services/session_service.dart';
 import '../services/violation_service.dart';
 import 'login_screen.dart';
 import 'notifikasi_parent_screen.dart';
+import '../widgets/exit_confirm_wrapper.dart';
 
 class ProfilParentScreen extends StatefulWidget {
   const ProfilParentScreen({super.key});
@@ -252,6 +253,32 @@ class _ProfilParentScreenState extends State<ProfilParentScreen> {
                     borderRadius: BorderRadius.circular(12),
                   ),
                 ),
+              ),
+            ),
+
+            const SizedBox(height: 36),
+            const Icon(
+              Icons.school,
+              color: Colors.grey,
+              size: 30,
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              '"Setiap catatan adalah langkah kecil\nmenuju perubahan besar."',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: Colors.grey,
+                fontStyle: FontStyle.italic,
+                fontSize: 13,
+              ),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              '— DAMPING —',
+              style: TextStyle(
+                color: Colors.grey,
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
               ),
             ),
             const SizedBox(height: 40),
@@ -652,38 +679,15 @@ class _ProfilParentScreenState extends State<ProfilParentScreen> {
     );
   }
 
-  void _showLogoutDialog(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text(
-          'Konfirmasi',
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            color: Color(0xFF163B75),
-          ),
-        ),
-        content: const Text('Apakah Anda yakin ingin keluar dari akun ini?'),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Batal', style: TextStyle(color: Colors.grey)),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              SessionService.instance.clearSession();
-              Navigator.pushAndRemoveUntil(
-                context,
-                MaterialPageRoute(builder: (context) => const LoginScreen()),
-                (route) => false,
-              );
-            },
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.redAccent),
-            child: const Text('Keluar', style: TextStyle(color: Colors.white)),
-          ),
-        ],
-      ),
-    );
+  Future<void> _showLogoutDialog(BuildContext context) async {
+    final confirm = await showLogoutConfirmDialog(context);
+    if (confirm && context.mounted) {
+      SessionService.instance.clearSession();
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(builder: (context) => const LoginScreen()),
+        (route) => false,
+      );
+    }
   }
 }

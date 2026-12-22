@@ -601,8 +601,7 @@ class _KelolaDataSiswaScreenState extends State<KelolaDataSiswaScreen> {
       // Mendukung file CSV dengan pemisah koma maupun titik koma.
       final firstLine = content.split(RegExp(r'\r?\n')).first;
 
-      final delimiter =
-          firstLine.split(';').length > firstLine.split(',').length ? ';' : ',';
+      firstLine.split(';').length > firstLine.split(',').length ? ';' : ',';
 
       final List<List<dynamic>> rows = csv.decode(content);
 

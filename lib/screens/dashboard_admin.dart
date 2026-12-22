@@ -1,15 +1,16 @@
 import 'package:flutter/material.dart';
-import 'kelola_pengguna_screen.dart';
-import 'kelola_data_siswa_screen.dart';
-import 'pelanggaran_screen.dart';
-import 'rekap_screen.dart';
-import 'pengaturan_screen.dart';
-import 'profil_admin_screen.dart';
-import 'notifikasi_screen.dart';
 import '../services/local_database.dart';
 import '../services/notification_service.dart';
 import '../services/session_service.dart';
+import '../widgets/damping_bottom_nav.dart';
 import '../widgets/exit_confirm_wrapper.dart';
+import 'kelola_data_siswa_screen.dart';
+import 'kelola_pengguna_screen.dart';
+import 'notifikasi_screen.dart';
+import 'pelanggaran_screen.dart';
+import 'pengaturan_screen.dart';
+import 'profil_admin_screen.dart';
+import 'rekap_screen.dart';
 
 class DashboardAdminScreen extends StatefulWidget {
   const DashboardAdminScreen({super.key});
@@ -33,52 +34,43 @@ class _DashboardAdminScreenState extends State<DashboardAdminScreen> {
       const ProfilAdminScreen(),
     ];
 
-    return Scaffold(
-      backgroundColor: const Color(0xFFF5F8FC),
-      body: IndexedStack(
-        index: _selectedIndex,
-        children: pages,
-      ),
-      bottomNavigationBar: Container(
-        decoration: BoxDecoration(
-          color: Colors.white,
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.05),
-              blurRadius: 10,
-              offset: const Offset(0, -5),
-            ),
-          ],
+    return ExitConfirmWrapper(
+      selectedIndex: _selectedIndex,
+      onBackToHome: () => setState(() => _selectedIndex = 0),
+      child: Scaffold(
+        // Tanpa extendBody: true -> konten tidak pernah ketimpa navbar
+        backgroundColor: const Color(0xFFF5F8FC),
+        body: IndexedStack(
+          index: _selectedIndex,
+          children: pages,
         ),
-        child: BottomNavigationBar(
+        bottomNavigationBar: DampingBottomNav(
           currentIndex: _selectedIndex,
           onTap: (index) => setState(() => _selectedIndex = index),
-          type: BottomNavigationBarType.fixed,
-          backgroundColor: Colors.white,
-          selectedItemColor: const Color(0xFF246BCE),
-          unselectedItemColor: Colors.grey.shade400,
-          showUnselectedLabels: true,
-          selectedFontSize: 11,
-          unselectedFontSize: 11,
           items: const [
-            BottomNavigationBarItem(
-              icon: Icon(Icons.home_filled),
+            DampingNavItem(
+              icon: Icons.home_outlined,
+              activeIcon: Icons.home_rounded,
               label: 'Beranda',
             ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.assignment_late_outlined),
+            DampingNavItem(
+              icon: Icons.assignment_late_outlined,
+              activeIcon: Icons.assignment_late_rounded,
               label: 'Pelanggaran',
             ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.pie_chart_outline),
+            DampingNavItem(
+              icon: Icons.pie_chart_outline,
+              activeIcon: Icons.pie_chart_rounded,
               label: 'Rekap',
             ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.settings_outlined),
+            DampingNavItem(
+              icon: Icons.settings_outlined,
+              activeIcon: Icons.settings_rounded,
               label: 'Pengaturan',
             ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.person_outline),
+            DampingNavItem(
+              icon: Icons.person_outline,
+              activeIcon: Icons.person_rounded,
               label: 'Profil',
             ),
           ],
@@ -110,8 +102,7 @@ class _BerandaAdminContentState extends State<_BerandaAdminContent> {
 
   bool isLoadingStats = true;
   String? statsError;
-
-  List<Map<String, Object?>> pelanggaranTerbaru = [];
+  List<Map<String, dynamic>> pelanggaranTerbaru = [];
 
   @override
   void initState() {
@@ -183,7 +174,7 @@ class _BerandaAdminContentState extends State<_BerandaAdminContent> {
         totalGuru = (guruResult.first['total'] as int?) ?? 0;
         totalOrangTua = (orangTuaResult.first['total'] as int?) ?? 0;
         totalPelanggaran = (pelanggaranResult.first['total'] as int?) ?? 0;
-        pelanggaranTerbaru = List<Map<String, Object?>>.from(terbaruResult);
+        pelanggaranTerbaru = List<Map<String, dynamic>>.from(terbaruResult);
         isLoadingStats = false;
       });
     } catch (e) {
@@ -968,7 +959,7 @@ class _BerandaAdminContentState extends State<_BerandaAdminContent> {
                     },
                   ),
                 ),
-                const SizedBox(height: 28),
+                const SizedBox(height: 110),
               ],
             ),
           ),
