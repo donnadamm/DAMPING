@@ -81,6 +81,63 @@ class _PelanggaranScreenState extends State<PelanggaranScreen> {
     if (result == true) await _loadPelanggaran();
   }
 
+  Future<void> _konfirmasiHapus({
+    required int violationId,
+    required String namaSiswa,
+    required String jenisPelanggaran,
+  }) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (confirmContext) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        title: const Text(
+          'Hapus Pelanggaran?',
+          style: TextStyle(fontWeight: FontWeight.bold),
+        ),
+        content: Text(
+          'Pelanggaran "$jenisPelanggaran" milik $namaSiswa akan dihapus permanen beserta notifikasi terkait.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(confirmContext, false),
+            child: const Text('Batal'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.redAccent,
+              foregroundColor: Colors.white,
+              minimumSize: Size.zero,
+            ),
+            onPressed: () => Navigator.pop(confirmContext, true),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true) return;
+    try {
+      await ViolationService.instance.deleteViolation(violationId);
+      if (!mounted) return;
+      await _loadPelanggaran();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Pelanggaran berhasil dihapus.'),
+          backgroundColor: Colors.green,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal menghapus pelanggaran: $e'),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+    }
+  }
+
   Future<void> _lihatDetail(Map<String, Object?> item) async {
     final studentId = (item['student_id'] as num).toInt();
     final violationId = (item['id'] as num).toInt();
@@ -190,6 +247,25 @@ class _PelanggaranScreenState extends State<PelanggaranScreen> {
                 );
               },
             ),
+          TextButton.icon(
+            onPressed: () async {
+              Navigator.pop(dialogContext);
+              await _konfirmasiHapus(
+                violationId: violationId,
+                namaSiswa: (item['nama_siswa'] ?? 'Siswa').toString(),
+                jenisPelanggaran: (item['violation_name'] ?? '-').toString(),
+              );
+            },
+            icon: const Icon(
+              Icons.delete_outline,
+              color: Colors.redAccent,
+              size: 18,
+            ),
+            label: const Text(
+              'Hapus',
+              style: TextStyle(color: Colors.redAccent),
+            ),
+          ),
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
             child: const Text('Tutup'),

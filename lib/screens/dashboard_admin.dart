@@ -7,6 +7,7 @@ import 'pengaturan_screen.dart';
 import 'profil_admin_screen.dart';
 import 'notifikasi_screen.dart';
 import '../services/local_database.dart';
+import '../services/notification_service.dart';
 
 class DashboardAdminScreen extends StatefulWidget {
   const DashboardAdminScreen({super.key});
@@ -107,7 +108,7 @@ class _BerandaAdminContentState extends State<_BerandaAdminContent> {
   bool isLoadingStats = true;
   String? statsError;
 
-  List<Map<String, dynamic>> pelanggaranTerbaru = [];
+  List<Map<String, Object?>> pelanggaranTerbaru = [];
 
   @override
   void initState() {
@@ -162,7 +163,7 @@ class _BerandaAdminContentState extends State<_BerandaAdminContent> {
         totalGuru = (guruResult.first['total'] as int?) ?? 0;
         totalOrangTua = (orangTuaResult.first['total'] as int?) ?? 0;
         totalPelanggaran = (pelanggaranResult.first['total'] as int?) ?? 0;
-        pelanggaranTerbaru = List<Map<String, dynamic>>.from(terbaruResult);
+        pelanggaranTerbaru = List<Map<String, Object?>>.from(terbaruResult);
         isLoadingStats = false;
       });
     } catch (e) {
@@ -174,6 +175,194 @@ class _BerandaAdminContentState extends State<_BerandaAdminContent> {
       });
       debugPrint('Gagal memuat dashboard: $e');
     }
+  }
+
+  void _showKirimPengumumanSheet() {
+    final titleCtrl = TextEditingController();
+    final messageCtrl = TextEditingController();
+    String selectedTarget = 'Semua Orang Tua';
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => Padding(
+          padding: EdgeInsets.only(
+            left: 20,
+            right: 20,
+            top: 20,
+            bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Kirim Pengumuman / Informasi',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: deepBlue,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Pesan akan masuk ke tab Informasi pada notifikasi penerima.',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: Colors.grey.shade600,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                DropdownButtonFormField<String>(
+                  initialValue: selectedTarget,
+                  decoration: InputDecoration(
+                    labelText: 'Tujuan Penerima',
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
+                  ),
+                  items: const [
+                    DropdownMenuItem<String>(
+                      value: 'Semua Orang Tua',
+                      child: Text('Semua Orang Tua'),
+                    ),
+                    DropdownMenuItem<String>(
+                      value: 'Semua Guru',
+                      child: Text('Semua Guru'),
+                    ),
+                    DropdownMenuItem<String>(
+                      value: 'Semua Pengguna',
+                      child: Text('Semua Orang Tua & Guru'),
+                    ),
+                  ],
+                  onChanged: (val) {
+                    if (val != null) {
+                      setModalState(() => selectedTarget = val);
+                    }
+                  },
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: titleCtrl,
+                  decoration: InputDecoration(
+                    labelText: 'Judul Pengumuman',
+                    hintText: 'Contoh: Rekap Kedisiplinan Bulan Ini',
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: messageCtrl,
+                  maxLines: 3,
+                  decoration: InputDecoration(
+                    labelText: 'Isi Pesan',
+                    hintText: 'Tuliskan informasi resmi untuk penerima...',
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 20),
+                SizedBox(
+                  width: double.infinity,
+                  height: 48,
+                  child: ElevatedButton.icon(
+                    onPressed: () async {
+                      final title = titleCtrl.text.trim();
+                      final message = messageCtrl.text.trim();
+
+                      if (title.isEmpty || message.isEmpty) {
+                        ScaffoldMessenger.of(ctx).showSnackBar(
+                          const SnackBar(
+                            content: Text('Judul dan isi pesan wajib diisi.'),
+                            backgroundColor: Colors.redAccent,
+                          ),
+                        );
+                        return;
+                      }
+
+                      final db = await LocalDatabase.instance.database;
+
+                      if (selectedTarget == 'Semua Guru' ||
+                          selectedTarget == 'Semua Pengguna') {
+                        await NotificationService.instance.sendToAllTeachers(
+                          title: title,
+                          message: message,
+                          type: 'info',
+                        );
+                      }
+
+                      if (selectedTarget == 'Semua Orang Tua' ||
+                          selectedTarget == 'Semua Pengguna') {
+                        final parents = await db.query(
+                          'users',
+                          columns: ['id'],
+                          where: 'role = ? AND is_active = 1',
+                          whereArgs: ['orang_tua'],
+                        );
+
+                        for (final parent in parents) {
+                          final parentId = (parent['id'] as num?)?.toInt();
+                          if (parentId == null) continue;
+
+                          await NotificationService.instance.sendToUser(
+                            userId: parentId,
+                            title: title,
+                            message: message,
+                            type: 'info',
+                          );
+                        }
+                      }
+
+                      if (ctx.mounted) {
+                        Navigator.pop(ctx);
+                      }
+
+                      if (!mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            'Pengumuman berhasil dikirim ke $selectedTarget.',
+                          ),
+                          backgroundColor: Colors.green,
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.send_rounded, color: Colors.white),
+                    label: const Text(
+                      'Kirim Pengumuman',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: primaryBlue,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   String _formatTanggal(dynamic value) {
@@ -257,7 +446,7 @@ class _BerandaAdminContentState extends State<_BerandaAdminContent> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Halo, Admin 👋',
+                              'Halo, Admin',
                               style: TextStyle(
                                 fontSize: 20,
                                 fontWeight: FontWeight.bold,
@@ -391,6 +580,71 @@ class _BerandaAdminContentState extends State<_BerandaAdminContent> {
                           ],
                         );
                       },
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: Material(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(16),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: _showKirimPengumumanSheet,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 14,
+                          ),
+                          child: Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(10),
+                                decoration: BoxDecoration(
+                                  color: primaryBlue.withValues(alpha: 0.1),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Icon(
+                                  Icons.campaign_outlined,
+                                  color: primaryBlue,
+                                  size: 22,
+                                ),
+                              ),
+                              const SizedBox(width: 14),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text(
+                                      'Kirim Pengumuman',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 14,
+                                        color: deepBlue,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      'Kirim informasi resmi ke Orang Tua atau Guru',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: Colors.grey.shade600,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const Icon(
+                                Icons.arrow_forward_ios_rounded,
+                                color: Colors.grey,
+                                size: 15,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ),

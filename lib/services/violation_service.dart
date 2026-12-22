@@ -254,12 +254,33 @@ class ViolationService {
     }
   }
 
+  Future<void> deleteViolation(int violationId) async {
+    final db = await LocalDatabase.instance.database;
+
+    await db.transaction((txn) async {
+      // Hapus notifikasi terkait pelanggaran yang dibatalkan
+      await txn.delete(
+        'notifications',
+        where: 'violation_id = ?',
+        whereArgs: [violationId],
+      );
+
+      // Hapus data pelanggaran utama
+      await txn.delete(
+        'violations',
+        where: 'id = ?',
+        whereArgs: [violationId],
+      );
+    });
+  }
+
   Future<String> markParentAlertRead(int violationId) async {
     final nowIso = DateTime.now().toIso8601String();
     final db = await LocalDatabase.instance.database;
+
     await db.update(
       'violations',
-      {
+      <String, Object?>{
         'is_read_by_parent': 1,
         'read_at': nowIso,
       },
