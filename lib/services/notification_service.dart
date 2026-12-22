@@ -128,7 +128,6 @@ class NotificationService {
     );
   }
 
-
   /// Mengambil notifikasi khusus pengguna yang sedang login.
   Future<List<Map<String, Object?>>> getCurrentUserNotifications() async {
     final userId = SessionService.instance.currentUser?.id;

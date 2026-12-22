@@ -36,6 +36,11 @@ class _LoginScreenState extends State<LoginScreen> {
       if (!result.success || result.dashboardRoute == null) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
+            behavior: SnackBarBehavior.floating,
+            margin: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
             content: Text(result.errorMessage ?? 'Login gagal.'),
             backgroundColor: Colors.redAccent,
           ),
@@ -49,79 +54,47 @@ class _LoginScreenState extends State<LoginScreen> {
               ? 'Guru'
               : 'Orang Tua';
 
-      await showDialog<void>(
-        context: context,
-        barrierDismissible: false,
-        builder: (dialogCtx) => AlertDialog(
-          backgroundColor: Colors.white,
+      final messenger = ScaffoldMessenger.of(context);
+      Navigator.pushReplacementNamed(context, result.dashboardRoute!);
+
+      messenger.showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          margin: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+          duration: const Duration(seconds: 2),
+          backgroundColor: const Color(0xFF1E293B),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(14),
           ),
-          contentPadding: const EdgeInsets.fromLTRB(24, 28, 24, 20),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
+          content: Row(
             children: [
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF22C55E).withValues(alpha: 0.12),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.check_circle_rounded,
-                  color: Color(0xFF22C55E),
-                  size: 46,
-                ),
+              const Icon(
+                Icons.check_circle_rounded,
+                color: Color(0xFF22C55E),
+                size: 20,
               ),
-              const SizedBox(height: 16),
-              const Text(
-                'Login Berhasil',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF0C356A),
-                ),
-              ),
-              const SizedBox(height: 6),
+              const SizedBox(width: 10),
               Text(
-                'Selamat datang! Anda masuk sebagai $roleLabel.',
-                textAlign: TextAlign.center,
-                style: TextStyle(
+                'Berhasil masuk sebagai $roleLabel',
+                style: const TextStyle(
+                  color: Colors.white,
                   fontSize: 13.5,
-                  color: Colors.grey.shade600,
-                ),
-              ),
-              const SizedBox(height: 20),
-              SizedBox(
-                width: double.infinity,
-                height: 44,
-                child: ElevatedButton(
-                  onPressed: () => Navigator.of(dialogCtx).pop(),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF246BCE),
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    elevation: 0,
-                  ),
-                  child: const Text(
-                    'Lanjutkan',
-                    style: TextStyle(fontWeight: FontWeight.bold),
-                  ),
+                  fontWeight: FontWeight.w500,
                 ),
               ),
             ],
           ),
         ),
       );
-
-      if (!mounted) return;
-      Navigator.pushReplacementNamed(context, result.dashboardRoute!);
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
+          behavior: SnackBarBehavior.floating,
+          margin: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
           content: Text('Terjadi kesalahan saat login: $e'),
           backgroundColor: Colors.redAccent,
         ),
@@ -249,7 +222,9 @@ class _LoginScreenState extends State<LoginScreen> {
                     decoration: InputDecoration(
                       hintText: 'Nomor HP (contoh: 081234567890)',
                       hintStyle: TextStyle(
-                          color: Colors.grey.shade400, fontSize: 13.5),
+                        color: Colors.grey.shade400,
+                        fontSize: 13.5,
+                      ),
                       prefixIcon: const Icon(
                         Icons.smartphone_rounded,
                         color: Color(0xFF2C7DEB),
@@ -277,7 +252,9 @@ class _LoginScreenState extends State<LoginScreen> {
                     decoration: InputDecoration(
                       hintText: 'Password',
                       hintStyle: TextStyle(
-                          color: Colors.grey.shade400, fontSize: 13.5),
+                        color: Colors.grey.shade400,
+                        fontSize: 13.5,
+                      ),
                       prefixIcon: const Icon(
                         Icons.lock_outline_rounded,
                         color: Color(0xFF2C7DEB),

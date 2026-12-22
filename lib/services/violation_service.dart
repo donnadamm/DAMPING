@@ -313,6 +313,26 @@ class ViolationService {
           type: 'orang_tua',
         );
       }
+
+      // Kirim juga salinan notifikasi ke semua Admin yang aktif
+      final admins = await db.query(
+        'users',
+        columns: ['id'],
+        where: 'role = ? AND is_active = 1',
+        whereArgs: ['admin'],
+      );
+      for (final admin in admins) {
+        final adminId = (admin['id'] as num?)?.toInt();
+        if (adminId == null || adminId == teacherId) continue;
+        await NotificationService.instance.sendToUser(
+          userId: adminId,
+          violationId: violationId,
+          title: 'Laporan Dibaca Orang Tua',
+          message:
+              'Orang tua dari $studentName telah membaca laporan "$violationName".',
+          type: 'orang_tua',
+        );
+      }
     }
 
     return nowIso;
