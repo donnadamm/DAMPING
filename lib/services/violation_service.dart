@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'package:intl/intl.dart';
 import '../models/violation.dart';
 import 'local_database.dart';
+import 'notification_service.dart';
 
 class RekapSummary {
   final int totalKasus;
@@ -114,7 +116,7 @@ class ViolationService {
     final statusVerifikasiSp =
         spStatus == 'Normal' ? 'Normal' : 'Menunggu Verifikasi';
 
-    await db.insert('violations', {
+    final violationId = await db.insert('violations', {
       'student_id': studentId,
       'teacher_id': teacherId,
       'violation_type_id': violationTypeId,
@@ -136,6 +138,53 @@ class ViolationService {
       'occurred_at': DateFormat('yyyy-MM-dd').format(occurredAt),
       'created_at': DateTime.now().toIso8601String(),
     });
+
+    // Ambil nama siswa untuk pesan notifikasi
+    final studentRows = await db.query(
+      'students',
+      columns: ['name'],
+      where: 'id = ?',
+      whereArgs: [studentId],
+      limit: 1,
+    );
+    final studentName = studentRows.isNotEmpty
+        ? (studentRows.first['name'] ?? 'Siswa').toString()
+        : 'Siswa';
+
+    final notifTitle = spStatus == 'Normal'
+        ? 'Pelanggaran Baru Tercatat'
+        : 'Pelanggaran Baru ($spStatus)';
+    final notifMessage =
+        '$studentName tercatat melakukan "$violationName" (+$points poin).';
+    final notifType = spStatus == 'Normal' ? 'info' : 'sp';
+
+    if (teacherId != null) {
+      await NotificationService.instance.sendToUser(
+        userId: teacherId,
+        violationId: violationId,
+        title: notifTitle,
+        message: notifMessage,
+        type: notifType,
+      );
+    } else {
+      await NotificationService.instance.sendToAllTeachers(
+        violationId: violationId,
+        title: notifTitle,
+        message: notifMessage,
+        type: notifType,
+      );
+    }
+
+    // Kirim notifikasi langsung ke Orang Tua siswa yang bersangkutan
+    await NotificationService.instance.sendToParentsOfStudent(
+      studentId: studentId,
+      violationId: violationId,
+      title: spStatus == 'Normal'
+          ? 'Pelanggaran Baru'
+          : 'Status Berubah ($spStatus)',
+      message: '$studentName - $violationName (+$points poin).',
+      type: spStatus == 'Normal' ? 'pelanggaran' : 'sp',
+    );
   }
 
   Future<void> updateSpVerification({
@@ -160,6 +209,49 @@ class ViolationService {
       where: 'id = ?',
       whereArgs: [violationId],
     );
+
+    // Kirim notifikasi ke guru pelapor & orang tua dari hasil verifikasi Admin
+    final detailRows = await db.rawQuery('''
+      SELECT v.teacher_id, v.student_id, v.violation_name, s.name AS student_name
+      FROM violations v
+      INNER JOIN students s ON s.id = v.student_id
+      WHERE v.id = ?
+      LIMIT 1
+    ''', [violationId]);
+
+    if (detailRows.isNotEmpty) {
+      final row = detailRows.first;
+      final teacherId = (row['teacher_id'] as num?)?.toInt();
+      final studentId = (row['student_id'] as num?)?.toInt();
+      final violationName = (row['violation_name'] ?? 'Pelanggaran').toString();
+      final studentName = (row['student_name'] ?? 'Siswa').toString();
+
+      if (teacherId != null) {
+        await NotificationService.instance.sendToUser(
+          userId: teacherId,
+          violationId: violationId,
+          title: statusVerifikasiSp == 'Disetujui Admin'
+              ? 'SP Disetujui Admin'
+              : statusVerifikasiSp == 'Ditolak'
+                  ? 'SP Ditolak Admin'
+                  : 'Status Verifikasi SP Diperbarui',
+          message:
+              'Laporan "$violationName" untuk $studentName telah diubah menjadi "$statusVerifikasiSp".',
+          type: 'sp',
+        );
+      }
+
+      if (studentId != null) {
+        await NotificationService.instance.sendToParentsOfStudent(
+          studentId: studentId,
+          violationId: violationId,
+          title: 'Status SP Diperbarui',
+          message:
+              'Status laporan "$violationName" untuk $studentName kini: $statusVerifikasiSp.',
+          type: 'sp',
+        );
+      }
+    }
   }
 
   Future<String> markParentAlertRead(int violationId) async {
@@ -174,6 +266,34 @@ class ViolationService {
       where: 'id = ?',
       whereArgs: [violationId],
     );
+
+    // Kirim notifikasi ke guru pelapor saat Orang Tua membaca laporan
+    final detailRows = await db.rawQuery('''
+      SELECT v.teacher_id, v.violation_name, s.name AS student_name
+      FROM violations v
+      INNER JOIN students s ON s.id = v.student_id
+      WHERE v.id = ?
+      LIMIT 1
+    ''', [violationId]);
+
+    if (detailRows.isNotEmpty) {
+      final row = detailRows.first;
+      final teacherId = (row['teacher_id'] as num?)?.toInt();
+      final violationName = (row['violation_name'] ?? 'Pelanggaran').toString();
+      final studentName = (row['student_name'] ?? 'Siswa').toString();
+
+      if (teacherId != null) {
+        await NotificationService.instance.sendToUser(
+          userId: teacherId,
+          violationId: violationId,
+          title: 'Laporan Dibaca Orang Tua',
+          message:
+              'Orang tua dari $studentName telah membaca laporan "$violationName".',
+          type: 'orang_tua',
+        );
+      }
+    }
+
     return nowIso;
   }
 
@@ -348,8 +468,8 @@ class ViolationService {
 
   Future<String?> updateSpRules(List<Map<String, Object?>> rules) async {
     final sorted = [...rules]..sort(
-        (a, b) =>
-            ((a['min_points'] as num).toInt()).compareTo((b['min_points'] as num).toInt()),
+        (a, b) => ((a['min_points'] as num).toInt())
+            .compareTo((b['min_points'] as num).toInt()),
       );
 
     for (var i = 0; i < sorted.length; i++) {

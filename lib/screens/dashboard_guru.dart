@@ -125,52 +125,54 @@ class _BerandaGuruContentState extends State<_BerandaGuruContent> {
     try {
       final db = await LocalDatabase.instance.database;
 
-      // 1. Total Siswa
+      // 1. Total Siswa (tabel students)
       final siswaResult =
-          await db.rawQuery('SELECT COUNT(*) as total FROM siswa');
-      final totalSiswa = (siswaResult.first['total'] as int?) ?? 0;
+          await db.rawQuery('SELECT COUNT(*) as total FROM students');
+      final totalSiswa = (siswaResult.first['total'] as num?)?.toInt() ?? 0;
 
-      // 2. Total Pelanggaran
+      // 2. Total Pelanggaran (tabel violations)
       final pelanggaranResult =
-          await db.rawQuery('SELECT COUNT(*) as total FROM pelanggaran');
-      final totalPelanggaran = (pelanggaranResult.first['total'] as int?) ?? 0;
+          await db.rawQuery('SELECT COUNT(*) as total FROM violations');
+      final totalPelanggaran =
+          (pelanggaranResult.first['total'] as num?)?.toInt() ?? 0;
 
-      // 3. Pelanggaran Bulan Ini (format tanggal YYYY-MM...)
+      // 3. Pelanggaran Bulan Ini (kolom occurred_at format YYYY-MM...)
       final now = DateTime.now();
       final bulanIni = '${now.year}-${now.month.toString().padLeft(2, '0')}';
       final bulanResult = await db.rawQuery(
-        'SELECT COUNT(*) as total FROM pelanggaran WHERE tanggal LIKE ?',
+        'SELECT COUNT(*) as total FROM violations WHERE occurred_at LIKE ?',
         ['$bulanIni%'],
       );
-      final pelanggaranBulanIni = (bulanResult.first['total'] as int?) ?? 0;
+      final pelanggaranBulanIni =
+          (bulanResult.first['total'] as num?)?.toInt() ?? 0;
 
-      // 4. Siswa SP (jumlah siswa yang memiliki total poin >= 25)
+      // 4. Siswa SP (jumlah siswa yang memiliki total poin >= 21 sesuai sp_rules)
       final spResult = await db.rawQuery('''
         SELECT COUNT(*) as total FROM (
-          SELECT siswa_id, SUM(poin) as total_poin
-          FROM pelanggaran
-          GROUP BY siswa_id
-          HAVING total_poin >= 25
+          SELECT student_id, SUM(points) as total_poin
+          FROM violations
+          GROUP BY student_id
+          HAVING total_poin >= 21
         )
       ''');
-      final siswaSP = (spResult.first['total'] as int?) ?? 0;
+      final siswaSP = (spResult.first['total'] as num?)?.toInt() ?? 0;
 
       // 5. Pelanggaran Terbaru (maks. 5 data)
       final terbaruResult = await db.rawQuery('''
         SELECT 
-          p.id,
-          COALESCE(s.nama, 'Siswa') as nama,
-          p.jenis_pelanggaran,
-          p.tanggal,
-          p.poin,
+          v.id,
+          COALESCE(s.name, 'Siswa') as nama,
+          v.violation_name as jenis_pelanggaran,
+          v.occurred_at as tanggal,
+          v.points as poin,
           (
-            SELECT COALESCE(SUM(p2.poin), 0)
-            FROM pelanggaran p2
-            WHERE p2.siswa_id = p.siswa_id
+            SELECT COALESCE(SUM(v2.points), 0)
+            FROM violations v2
+            WHERE v2.student_id = v.student_id
           ) as total_poin
-        FROM pelanggaran p
-        LEFT JOIN siswa s ON p.siswa_id = s.id
-        ORDER BY p.id DESC
+        FROM violations v
+        LEFT JOIN students s ON v.student_id = s.id
+        ORDER BY v.occurred_at DESC, v.id DESC
         LIMIT 5
       ''');
 
@@ -191,19 +193,19 @@ class _BerandaGuruContentState extends State<_BerandaGuruContent> {
   }
 
   Map<String, dynamic> _getStatusFromPoin(int totalPoin) {
-    if (totalPoin >= 75) {
+    if (totalPoin >= 71) {
       return {
         'label': 'SP 3',
         'bg': const Color(0xFFFFE1E5),
         'text': const Color(0xFFE5394F),
       };
-    } else if (totalPoin >= 50) {
+    } else if (totalPoin >= 41) {
       return {
         'label': 'SP 2',
         'bg': const Color(0xFFFFE8C7),
         'text': const Color(0xFFE88A00),
       };
-    } else if (totalPoin >= 25) {
+    } else if (totalPoin >= 21) {
       return {
         'label': 'SP 1',
         'bg': const Color(0xFFFFE1E5),
@@ -355,7 +357,7 @@ class _BerandaGuruContentState extends State<_BerandaGuruContent> {
                       (item['jenis_pelanggaran'] ?? 'Pelanggaran').toString();
                   final tanggal = (item['tanggal'] ?? '-').toString();
                   final poin = (item['poin'] ?? 0).toString();
-                  final totalPoin = (item['total_poin'] as int?) ?? 0;
+                  final totalPoin = (item['total_poin'] as num?)?.toInt() ?? 0;
                   final status = _getStatusFromPoin(totalPoin);
 
                   return _buildViolationCard(
