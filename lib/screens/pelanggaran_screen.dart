@@ -1,5 +1,9 @@
+import 'dart:convert';
+import 'dart:io';
+import 'package:file_picker/file_picker.dart' as fp;
 import 'package:flutter/material.dart';
 import '../models/violation.dart';
+import '../services/local_database.dart';
 import '../services/report_generator_service.dart';
 import '../services/session_service.dart';
 import '../services/violation_service.dart';
@@ -79,6 +83,270 @@ class _PelanggaranScreenState extends State<PelanggaranScreen> {
       MaterialPageRoute(builder: (_) => const CatatPelanggaranScreen()),
     );
     if (result == true) await _loadPelanggaran();
+  }
+
+  void _showAddOptions() {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 18),
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade300,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+              ),
+              const Text(
+                'Catat Pelanggaran',
+                style: TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF163B75),
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Pilih cara menambahkan data pelanggaran siswa.',
+                style: TextStyle(
+                  fontSize: 13,
+                  color: Colors.grey.shade600,
+                ),
+              ),
+              const SizedBox(height: 16),
+              ListTile(
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 4,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  side: BorderSide(color: Colors.grey.shade200),
+                ),
+                leading: Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF246BCE).withValues(alpha: 0.1),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.edit_note_rounded,
+                    color: Color(0xFF246BCE),
+                  ),
+                ),
+                title: const Text(
+                  'Catat Manual',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF163B75),
+                    fontSize: 14,
+                  ),
+                ),
+                subtitle: Text(
+                  'Input satu laporan pelanggaran siswa',
+                  style: TextStyle(
+                    color: Colors.grey.shade600,
+                    fontSize: 12,
+                  ),
+                ),
+                trailing: const Icon(
+                  Icons.arrow_forward_ios_rounded,
+                  size: 14,
+                  color: Colors.grey,
+                ),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _bukaForm();
+                },
+              ),
+              const SizedBox(height: 10),
+              ListTile(
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 4,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  side: BorderSide(color: Colors.grey.shade200),
+                ),
+                leading: Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: Colors.green.withValues(alpha: 0.1),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.upload_file_rounded,
+                    color: Colors.green,
+                  ),
+                ),
+                title: const Text(
+                  'Import Pelanggaran (CSV)',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF163B75),
+                    fontSize: 14,
+                  ),
+                ),
+                subtitle: Text(
+                  'Format: nis, jenis_pelanggaran, poin, kategori, tindak_lanjut',
+                  style: TextStyle(
+                    color: Colors.grey.shade600,
+                    fontSize: 12,
+                  ),
+                ),
+                trailing: const Icon(
+                  Icons.arrow_forward_ios_rounded,
+                  size: 14,
+                  color: Colors.grey,
+                ),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _importPelanggaranCsv();
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _importPelanggaranCsv() async {
+    try {
+      final result = await fp.FilePicker.pickFiles(
+        type: fp.FileType.custom,
+        allowedExtensions: ['csv'],
+      );
+
+      if (result.isEmpty || result.first.path == null) return;
+
+      final file = File(result.first.path!);
+
+      final content = await file.readAsString();
+      final lines = const LineSplitter().convert(content);
+
+      if (lines.isEmpty) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('File CSV kosong.'),
+            backgroundColor: Colors.redAccent,
+          ),
+        );
+        return;
+      }
+
+      final db = await LocalDatabase.instance.database;
+      final teacherId = SessionService.instance.currentUser?.id;
+      int berhasil = 0;
+      int dilewati = 0;
+
+      for (int i = 0; i < lines.length; i++) {
+        final rawLine = lines[i].trim();
+        if (rawLine.isEmpty) continue;
+
+        final parts = rawLine.split(',').map((e) => e.trim()).toList();
+        if (parts.length < 3) {
+          dilewati++;
+          continue;
+        }
+
+        // Lewati baris header jika ada
+        final col0 = parts[0].toLowerCase();
+        if (i == 0 && (col0 == 'nis' || col0 == 'nomor_induk')) {
+          continue;
+        }
+
+        final nis = parts[0];
+        final violationName = parts[1];
+        final points = int.tryParse(parts[2]) ?? 0;
+        final category =
+            (parts.length >= 4 && parts[3].isNotEmpty) ? parts[3] : 'Ringan';
+        final tindakLanjut = (parts.length >= 5 && parts[4].isNotEmpty)
+            ? parts[4]
+            : 'Pembinaan lisan';
+
+        if (nis.isEmpty || violationName.isEmpty || points <= 0) {
+          dilewati++;
+          continue;
+        }
+
+        final studentRows = await db.query(
+          'students',
+          columns: ['id'],
+          where: 'nis = ?',
+          whereArgs: [nis],
+          limit: 1,
+        );
+
+        if (studentRows.isEmpty) {
+          dilewati++;
+          continue;
+        }
+
+        final studentId = (studentRows.first['id'] as num).toInt();
+
+        // Cari violation_type_id berdasarkan nama jika ada, atau fallback ke 1
+        final typeRows = await db.query(
+          'violation_types',
+          columns: ['id'],
+          where: 'LOWER(name) = ?',
+          whereArgs: [violationName.toLowerCase()],
+          limit: 1,
+        );
+        final int violationTypeId =
+            typeRows.isNotEmpty ? (typeRows.first['id'] as num).toInt() : 1;
+
+        await ViolationService.instance.addViolation(
+          studentId: studentId,
+          violationTypeId: violationTypeId,
+          violationName: violationName,
+          points: points,
+          occurredAt: DateTime.now(),
+          description: 'Diimpor dari file CSV',
+          teacherId: teacherId,
+          kategoriPelanggaran: category,
+          tindakLanjutGuru: tindakLanjut,
+        );
+
+        berhasil++;
+      }
+
+      if (!mounted) return;
+      await _loadPelanggaran();
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Import selesai: $berhasil pelanggaran ditambahkan, $dilewati dilewati.',
+          ),
+          backgroundColor: berhasil > 0 ? Colors.green : Colors.orange,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal mengimpor CSV: $e'),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+    }
   }
 
   Future<void> _konfirmasiHapus({
@@ -475,7 +743,7 @@ class _PelanggaranScreenState extends State<PelanggaranScreen> {
       floatingActionButton: FloatingActionButton(
         backgroundColor: const Color(0xFF246BCE),
         foregroundColor: Colors.white,
-        onPressed: _bukaForm,
+        onPressed: _showAddOptions,
         child: const Icon(Icons.add),
       ),
     );
