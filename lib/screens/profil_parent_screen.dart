@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import '../services/local_database.dart';
+import '../services/session_service.dart';
+import '../services/violation_service.dart';
 import 'login_screen.dart';
 import 'notifikasi_parent_screen.dart';
 
@@ -10,9 +13,91 @@ class ProfilParentScreen extends StatefulWidget {
 }
 
 class _ProfilParentScreenState extends State<ProfilParentScreen> {
-  String _nama = 'Ibu Sari';
-  String _noHp = '081234567890';
+  String _nama = 'Orang Tua';
+  String _noHp = '-';
+  String _studentName = 'Belum terhubung';
+  String _studentNis = '-';
+  String _className = '-';
+  int _totalPoints = 0;
+  String _spStatus = 'Normal';
   bool _notifAlert = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadProfileData();
+  }
+
+  String _cleanName(String raw) {
+    return raw.replaceAll(RegExp(r'\s*\([^)]*\)'), '').trim();
+  }
+
+  Future<void> _loadProfileData() async {
+    try {
+      final user = SessionService.instance.currentUser;
+      final db = await LocalDatabase.instance.database;
+
+      String nama = user?.name ?? 'Orang Tua';
+      String noHp = user?.phone ?? '-';
+      int? studentId = user?.studentId;
+
+      if (user?.id != null) {
+        final userRows = await db.query(
+          'users',
+          columns: ['name', 'phone', 'student_id'],
+          where: 'id = ?',
+          whereArgs: [user!.id],
+          limit: 1,
+        );
+
+        if (userRows.isNotEmpty) {
+          nama = (userRows.first['name'] ?? nama).toString();
+          noHp = (userRows.first['phone'] ?? noHp).toString();
+          studentId ??= (userRows.first['student_id'] as num?)?.toInt();
+        }
+      }
+
+      String studentName = 'Belum terhubung';
+      String studentNis = '-';
+      String className = '-';
+      int totalPoints = 0;
+      String spStatus = 'Normal';
+
+      if (studentId != null) {
+        final studentRows = await db.rawQuery('''
+          SELECT s.name, s.nis, c.name AS class_name
+          FROM students s
+          LEFT JOIN classes c ON c.id = s.class_id
+          WHERE s.id = ?
+          LIMIT 1
+        ''', [studentId]);
+
+        if (studentRows.isNotEmpty) {
+          studentName = (studentRows.first['name'] ?? 'Siswa').toString();
+          studentNis = (studentRows.first['nis'] ?? '-').toString();
+          className = (studentRows.first['class_name'] ?? '-').toString();
+        }
+
+        totalPoints =
+            await ViolationService.instance.getStudentTotalPoints(studentId);
+        spStatus =
+            await ViolationService.instance.determineSpStatus(totalPoints);
+      }
+
+      if (!mounted) return;
+      setState(() {
+        _nama = _cleanName(nama);
+        _noHp = noHp;
+        _studentName = studentName;
+        _studentNis = studentNis;
+        _className = className;
+        _totalPoints = totalPoints;
+        _spStatus = spStatus;
+      });
+    } catch (_) {
+      // Abaikan jika gagal memuat agar layar tetap bisa dibuka
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -109,9 +194,10 @@ class _ProfilParentScreenState extends State<ProfilParentScreen> {
               'Data Anak',
               onTap: () => _showInfoDialog(
                 'Data Anak',
-                'Nama: Andi Pratama\nKelas: X RPL 1\nTotal Skor: 35 Poin\nStatus: SP 1',
+                'Nama: $_studentName\nNIS: $_studentNis\nKelas: $_className\nTotal Skor: $_totalPoints Poin\nStatus: $_spStatus',
               ),
             ),
+
             _buildMenuItem(
               Icons.notifications_outlined,
               'Riwayat Notifikasi',
@@ -262,14 +348,50 @@ class _ProfilParentScreenState extends State<ProfilParentScreen> {
                   width: double.infinity,
                   height: 48,
                   child: ElevatedButton(
-                    onPressed: () {
+                    onPressed: () async {
+                      final newName = namaCtrl.text.trim();
+                      final newPhone = hpCtrl.text.trim();
+                      final user = SessionService.instance.currentUser;
+
+                      if (newName.isEmpty || newPhone.isEmpty) {
+                        return;
+                      }
+
+                      if (user?.id != null) {
+                        final db = await LocalDatabase.instance.database;
+                        await db.update(
+                          'users',
+                          {
+                            'name': newName,
+                            'phone': newPhone,
+                          },
+                          where: 'id = ?',
+                          whereArgs: [user!.id],
+                        );
+
+                        SessionService.instance.setSession(
+                          UserSession(
+                            id: user.id,
+                            name: newName,
+                            phone: newPhone,
+                            role: user.role,
+                            identityNumber: user.identityNumber,
+                            position: user.position,
+                            classId: user.classId,
+                            studentId: user.studentId,
+                            isLegacy: user.isLegacy,
+                          ),
+                        );
+                      }
+
+                      if (!mounted) return;
                       setState(() {
-                        if (namaCtrl.text.trim().isNotEmpty) {
-                          _nama = namaCtrl.text.trim();
-                        }
-                        _noHp = hpCtrl.text.trim();
+                        _nama = _cleanName(newName);
+                        _noHp = newPhone;
                       });
-                      Navigator.pop(ctx);
+                      if (ctx.mounted) {
+                        Navigator.pop(ctx);
+                      }
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(
                           content: Text('Profil berhasil diperbarui'),
@@ -550,6 +672,7 @@ class _ProfilParentScreenState extends State<ProfilParentScreen> {
           ),
           ElevatedButton(
             onPressed: () {
+              SessionService.instance.clearSession();
               Navigator.pushAndRemoveUntil(
                 context,
                 MaterialPageRoute(builder: (context) => const LoginScreen()),
@@ -561,6 +684,6 @@ class _ProfilParentScreenState extends State<ProfilParentScreen> {
           ),
         ],
       ),
-    ); 
+    );
   }
 }

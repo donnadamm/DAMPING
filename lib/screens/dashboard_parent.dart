@@ -288,21 +288,21 @@ class _BerandaParentContentState extends State<_BerandaParentContent> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      'Halo, $_parentName',
+                      'Halo, ${_parentName.replaceAll(RegExp(r'\s*\([^)]*\)'), '')}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         fontSize: 18,
-                        fontWeight: FontWeight.bold,
+                        fontWeight: FontWeight.w700,
                         color: Colors.white,
                       ),
                     ),
                     const SizedBox(height: 2),
-                    Text(
-                      'Orang Tua dari $_studentName',
+                    const Text(
+                      'Monitoring Kedisiplinan Siswa',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
                         color: Colors.white70,
                       ),

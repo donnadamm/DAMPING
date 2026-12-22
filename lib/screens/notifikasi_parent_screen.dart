@@ -41,15 +41,119 @@ class _NotifikasiParentScreenState extends State<NotifikasiParentScreen> {
     }
   }
 
-  Future<void> _markAsRead(Map<String, dynamic> notif) async {
+  Future<void> _openNotificationDetail(Map<String, Object?> notif) async {
     final id = (notif['id'] as num?)?.toInt();
     final isRead = (notif['is_read'] as num?)?.toInt() ?? 0;
 
-    if (id == null || isRead == 1) return;
+    if (id != null && isRead == 0) {
+      await NotificationService.instance.markCurrentUserNotificationAsRead(id);
+      await _loadNotifications();
+    }
 
-    await NotificationService.instance.markCurrentUserNotificationAsRead(id);
+    if (!mounted) return;
 
-    await _loadNotifications();
+    final type = (notif['type'] ?? 'info').toString();
+    final title = (notif['title'] ?? 'Notifikasi').toString();
+    final message = (notif['message'] ?? '').toString();
+    final time = _formatDate(notif['created_at']);
+    final iconColor = _getIconColor(type);
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 42,
+                height: 4,
+                margin: const EdgeInsets.only(bottom: 18),
+                decoration: BoxDecoration(
+                  color: Colors.grey.shade300,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+            ),
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: iconColor.withValues(alpha: 0.12),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(_getIcon(type), color: iconColor, size: 22),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF163B75),
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        time,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Colors.grey.shade500,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const Divider(height: 28),
+            Text(
+              message,
+              style: TextStyle(
+                fontSize: 14,
+                height: 1.55,
+                color: Colors.grey.shade800,
+              ),
+            ),
+            const SizedBox(height: 24),
+            SizedBox(
+              width: double.infinity,
+              height: 46,
+              child: ElevatedButton(
+                onPressed: () => Navigator.pop(ctx),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF2C7DEB),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  elevation: 0,
+                ),
+                child: const Text(
+                  'Tutup',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   List<Map<String, dynamic>> get _filteredNotifications {
@@ -276,7 +380,7 @@ class _NotifikasiParentScreenState extends State<NotifikasiParentScreen> {
     final iconColor = _getIconColor(type);
 
     return InkWell(
-      onTap: () => _markAsRead(notif),
+      onTap: () => _openNotificationDetail(notif),
       borderRadius: BorderRadius.circular(16),
       child: Container(
         margin: const EdgeInsets.only(bottom: 12),
