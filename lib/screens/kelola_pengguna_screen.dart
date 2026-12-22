@@ -1,4 +1,9 @@
+import 'dart:convert';
+
+import 'package:crypto/crypto.dart';
+import 'package:file_picker/file_picker.dart' as fp;
 import 'package:flutter/material.dart';
+
 import '../services/local_database.dart';
 import 'tambah_pengguna_screen.dart';
 
@@ -31,11 +36,13 @@ class _KelolaPenggunaScreenState extends State<KelolaPenggunaScreen> {
     super.initState();
 
     const filters = ['Semua', 'Guru', 'Orang Tua', 'Admin'];
+
     _selectedFilter =
         filters.contains(widget.initialFilter) ? widget.initialFilter : 'Semua';
 
     _searchController.addListener(() {
       if (!mounted) return;
+
       setState(() {
         _keyword = _searchController.text.trim().toLowerCase();
       });
@@ -51,6 +58,8 @@ class _KelolaPenggunaScreenState extends State<KelolaPenggunaScreen> {
   }
 
   Future<void> _loadUsers() async {
+    if (!mounted) return;
+
     setState(() {
       _isLoading = true;
       _errorMessage = null;
@@ -125,6 +134,260 @@ class _KelolaPenggunaScreenState extends State<KelolaPenggunaScreen> {
 
     if (result == true) {
       await _loadUsers();
+    }
+  }
+
+  void _showAddOptions() {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 18),
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade300,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+              ),
+              const Text(
+                'Tambah Pengguna',
+                style: TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.bold,
+                  color: deepBlue,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Pilih cara menambahkan data pengguna.',
+                style: TextStyle(
+                  fontSize: 13,
+                  color: Colors.grey.shade600,
+                ),
+              ),
+              const SizedBox(height: 16),
+              ListTile(
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 4,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  side: BorderSide(color: Colors.grey.shade200),
+                ),
+                leading: Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: primaryBlue.withValues(alpha: 0.1),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.person_add_alt_1_rounded,
+                    color: primaryBlue,
+                  ),
+                ),
+                title: const Text(
+                  'Tambah Manual',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: deepBlue,
+                    fontSize: 14,
+                  ),
+                ),
+                subtitle: Text(
+                  'Input satu pengguna (Guru, Orang Tua, atau Admin)',
+                  style: TextStyle(
+                    color: Colors.grey.shade600,
+                    fontSize: 12,
+                  ),
+                ),
+                trailing: const Icon(
+                  Icons.arrow_forward_ios_rounded,
+                  size: 14,
+                  color: Colors.grey,
+                ),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _openAddUser();
+                },
+              ),
+              const SizedBox(height: 10),
+              ListTile(
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 4,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  side: BorderSide(color: Colors.grey.shade200),
+                ),
+                leading: Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: Colors.green.withValues(alpha: 0.1),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.upload_file_rounded,
+                    color: Colors.green,
+                  ),
+                ),
+                title: const Text(
+                  'Import Guru (CSV)',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: deepBlue,
+                    fontSize: 14,
+                  ),
+                ),
+                subtitle: Text(
+                  'Tambah banyak akun Guru sekaligus dari file .csv',
+                  style: TextStyle(
+                    color: Colors.grey.shade600,
+                    fontSize: 12,
+                  ),
+                ),
+                trailing: const Icon(
+                  Icons.arrow_forward_ios_rounded,
+                  size: 14,
+                  color: Colors.grey,
+                ),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _importGuruCsv();
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  String _hashPassword(String password) {
+    return sha256.convert(utf8.encode(password)).toString();
+  }
+
+  Future<void> _importGuruCsv() async {
+    try {
+      // API file_picker versi 12 ke atas.
+      final file = await fp.FilePicker.pickFile(
+        type: fp.FileType.custom,
+        allowedExtensions: ['csv'],
+      );
+
+      // Jika pengguna membatalkan pemilihan file.
+      if (file == null) return;
+
+      // Membaca isi file tanpa menggunakan dart:io.
+      final bytes = await file.readAsBytes();
+      final content = utf8.decode(bytes);
+      final lines = const LineSplitter().convert(content);
+
+      if (lines.isEmpty) {
+        if (!mounted) return;
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('File CSV kosong.'),
+            backgroundColor: Colors.redAccent,
+          ),
+        );
+        return;
+      }
+
+      final db = await LocalDatabase.instance.database;
+
+      int berhasil = 0;
+      int dilewati = 0;
+
+      for (int i = 0; i < lines.length; i++) {
+        final rawLine = lines[i].trim();
+
+        if (rawLine.isEmpty) continue;
+
+        final parts = rawLine.split(',').map((e) => e.trim()).toList();
+
+        if (parts.length < 2) {
+          dilewati++;
+          continue;
+        }
+
+        // Lewati baris header jika ada.
+        final col0 = parts[0].toLowerCase();
+
+        if (i == 0 && (col0 == 'nama' || col0 == 'name')) {
+          continue;
+        }
+
+        final nama = parts[0];
+        final hp = parts[1];
+
+        final password =
+            (parts.length >= 3 && parts[2].length >= 6) ? parts[2] : 'guru123';
+
+        // Validasi nama dan nomor HP.
+        if (nama.isEmpty ||
+            hp.length < 8 ||
+            !RegExp(r'^[0-9+]+$').hasMatch(hp)) {
+          dilewati++;
+          continue;
+        }
+
+        try {
+          await db.insert('users', <String, Object?>{
+            'name': nama,
+            'phone': hp,
+            'password_hash': _hashPassword(password),
+            'role': 'guru',
+            'student_id': null,
+            'is_active': 1,
+            'created_at': DateTime.now().toIso8601String(),
+          });
+
+          berhasil++;
+        } catch (_) {
+          // Lewati jika nomor HP sudah terdaftar.
+          dilewati++;
+        }
+      }
+
+      if (!mounted) return;
+
+      await _loadUsers();
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Import selesai: $berhasil guru ditambahkan, $dilewati dilewati.',
+          ),
+          backgroundColor: berhasil > 0 ? Colors.green : Colors.orange,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal mengimpor CSV: $e'),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
     }
   }
 
@@ -328,10 +591,14 @@ class _KelolaPenggunaScreenState extends State<KelolaPenggunaScreen> {
                               itemCount: users.length,
                               itemBuilder: (context, index) {
                                 final user = users[index];
+
                                 final name =
                                     (user['name'] ?? 'Tanpa Nama').toString();
+
                                 final phone = (user['phone'] ?? '-').toString();
+
                                 final role = _roleLabel(user['role']);
+
                                 final isActive =
                                     (user['is_active'] as int? ?? 1) == 1;
 
@@ -390,7 +657,7 @@ class _KelolaPenggunaScreenState extends State<KelolaPenggunaScreen> {
         ],
       ),
       floatingActionButton: FloatingActionButton(
-        onPressed: _openAddUser,
+        onPressed: _showAddOptions,
         backgroundColor: primaryBlue,
         tooltip: 'Tambah pengguna',
         child: const Icon(
