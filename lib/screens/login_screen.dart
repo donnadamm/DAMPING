@@ -49,13 +49,74 @@ class _LoginScreenState extends State<LoginScreen> {
               ? 'Guru'
               : 'Orang Tua';
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Login berhasil sebagai $roleLabel'),
-          backgroundColor: Colors.green,
+      await showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogCtx) => AlertDialog(
+          backgroundColor: Colors.white,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
+          contentPadding: const EdgeInsets.fromLTRB(24, 28, 24, 20),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF22C55E).withValues(alpha: 0.12),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.check_circle_rounded,
+                  color: Color(0xFF22C55E),
+                  size: 46,
+                ),
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                'Login Berhasil',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF0C356A),
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Selamat datang! Anda masuk sebagai $roleLabel.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 13.5,
+                  color: Colors.grey.shade600,
+                ),
+              ),
+              const SizedBox(height: 20),
+              SizedBox(
+                width: double.infinity,
+                height: 44,
+                child: ElevatedButton(
+                  onPressed: () => Navigator.of(dialogCtx).pop(),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF246BCE),
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    elevation: 0,
+                  ),
+                  child: const Text(
+                    'Lanjutkan',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       );
 
+      if (!mounted) return;
       Navigator.pushReplacementNamed(context, result.dashboardRoute!);
     } catch (e) {
       if (!mounted) return;
@@ -187,8 +248,8 @@ class _LoginScreenState extends State<LoginScreen> {
                     keyboardType: TextInputType.phone,
                     decoration: InputDecoration(
                       hintText: 'Nomor HP (contoh: 081234567890)',
-                      hintStyle:
-                          TextStyle(color: Colors.grey.shade400, fontSize: 13.5),
+                      hintStyle: TextStyle(
+                          color: Colors.grey.shade400, fontSize: 13.5),
                       prefixIcon: const Icon(
                         Icons.smartphone_rounded,
                         color: Color(0xFF2C7DEB),
@@ -215,8 +276,8 @@ class _LoginScreenState extends State<LoginScreen> {
                     obscureText: !_isPasswordVisible,
                     decoration: InputDecoration(
                       hintText: 'Password',
-                      hintStyle:
-                          TextStyle(color: Colors.grey.shade400, fontSize: 13.5),
+                      hintStyle: TextStyle(
+                          color: Colors.grey.shade400, fontSize: 13.5),
                       prefixIcon: const Icon(
                         Icons.lock_outline_rounded,
                         color: Color(0xFF2C7DEB),
@@ -229,7 +290,9 @@ class _LoginScreenState extends State<LoginScreen> {
                           color: Colors.grey,
                         ),
                         onPressed: () {
-                          setState(() => _isPasswordVisible = !_isPasswordVisible);
+                          setState(
+                            () => _isPasswordVisible = !_isPasswordVisible,
+                          );
                         },
                       ),
                       filled: true,

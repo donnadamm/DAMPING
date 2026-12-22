@@ -69,6 +69,43 @@ class _KelolaJenisPelanggaranScreenState
     }).toList();
   }
 
+  InputDecoration _inputDecoration({
+    String? hintText,
+    String? suffixText,
+  }) {
+    return InputDecoration(
+      hintText: hintText,
+      hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 13.5),
+      suffixText: suffixText,
+      filled: true,
+      fillColor: Colors.white,
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: 14,
+        vertical: 12,
+      ),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide(color: Colors.grey.shade300),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide(color: Colors.grey.shade300),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: primaryBlue, width: 1.5),
+      ),
+      errorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: Colors.redAccent),
+      ),
+      focusedErrorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: Colors.redAccent, width: 1.5),
+      ),
+    );
+  }
+
   Future<void> _tampilkanForm({
     Map<String, Object?>? data,
   }) async {
@@ -83,35 +120,40 @@ class _KelolaJenisPelanggaranScreenState
     );
 
     String kategori = data?['category']?.toString() ?? 'Ringan';
-    String? directSp = data?['direct_sp']?.toString();
+    String directSp = data?['direct_sp']?.toString() ?? 'Tidak ada';
 
     const kategoriPilihan = ['Ringan', 'Sedang', 'Berat'];
-    const spPilihan = [
-      'Tidak ada',
-      'SP 1',
-      'SP 2',
-      'SP 3',
-    ];
+    const spPilihan = ['Tidak ada', 'SP 1', 'SP 2', 'SP 3'];
 
     if (!kategoriPilihan.contains(kategori)) {
       kategori = 'Ringan';
     }
 
-    if (directSp != null &&
-        directSp.isNotEmpty &&
-        !spPilihan.contains(directSp)) {
-      directSp = null;
+    if (directSp.isEmpty || !spPilihan.contains(directSp)) {
+      directSp = 'Tidak ada';
     }
 
     final formKey = GlobalKey<FormState>();
 
     final hasil = await showDialog<bool>(
       context: context,
-      barrierDismissible: false,
+      barrierDismissible: true,
       builder: (dialogContext) {
         return StatefulBuilder(
-          builder: (context, setDialogState) {
+          builder: (ctx, setDialogState) {
             return AlertDialog(
+              backgroundColor: const Color(0xFFF8FAFC),
+              surfaceTintColor: Colors.transparent,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(22),
+              ),
+              insetPadding: const EdgeInsets.symmetric(
+                horizontal: 20,
+                vertical: 24,
+              ),
+              titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
+              contentPadding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+              actionsPadding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
               title: Text(
                 data == null
                     ? 'Tambah Jenis Pelanggaran'
@@ -131,14 +173,20 @@ class _KelolaJenisPelanggaranScreenState
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('Nama pelanggaran'),
+                        const Text(
+                          'Nama pelanggaran',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF334155),
+                          ),
+                        ),
                         const SizedBox(height: 6),
                         TextFormField(
                           controller: namaController,
-                          autofocus: true,
-                          decoration: const InputDecoration(
-                            hintText: 'Contoh: Terlambat masuk sekolah',
-                            border: OutlineInputBorder(),
+                          autofocus: false,
+                          decoration: _inputDecoration(
+                            hintText: 'Contoh: Terlambat masuk',
                           ),
                           validator: (value) {
                             if (value == null || value.trim().isEmpty) {
@@ -147,17 +195,22 @@ class _KelolaJenisPelanggaranScreenState
                             return null;
                           },
                         ),
-                        const SizedBox(height: 16),
-                        const Text('Kategori'),
+                        const SizedBox(height: 14),
+                        const Text(
+                          'Kategori',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF334155),
+                          ),
+                        ),
                         const SizedBox(height: 6),
                         DropdownButtonFormField<String>(
                           initialValue: kategori,
                           isExpanded: true,
-                          decoration: const InputDecoration(
-                            border: OutlineInputBorder(),
-                          ),
+                          decoration: _inputDecoration(),
                           items: kategoriPilihan.map((item) {
-                            return DropdownMenuItem(
+                            return DropdownMenuItem<String>(
                               value: item,
                               child: Text(item),
                             );
@@ -168,60 +221,76 @@ class _KelolaJenisPelanggaranScreenState
                             }
                           },
                         ),
-                        const SizedBox(height: 16),
-                        const Text('Bobot poin'),
+                        const SizedBox(height: 14),
+                        const Text(
+                          'Bobot poin',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF334155),
+                          ),
+                        ),
                         const SizedBox(height: 6),
                         TextFormField(
                           controller: poinController,
                           keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(
+                          decoration: _inputDecoration(
                             hintText: 'Contoh: 5',
-                            border: OutlineInputBorder(),
                             suffixText: 'poin',
                           ),
                           validator: (value) {
                             final poin = int.tryParse(value?.trim() ?? '');
-
                             if (poin == null || poin < 1) {
                               return 'Masukkan poin berupa angka minimal 1.';
                             }
-
                             return null;
                           },
                         ),
-                        const SizedBox(height: 16),
-                        const Text('SP langsung (opsional)'),
+                        const SizedBox(height: 14),
+                        const Text(
+                          'SP langsung (opsional)',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF334155),
+                          ),
+                        ),
                         const SizedBox(height: 6),
                         DropdownButtonFormField<String>(
                           initialValue: directSp,
                           isExpanded: true,
-                          decoration: const InputDecoration(
-                            border: OutlineInputBorder(),
-                          ),
-                          hint: const Text('Tidak ada SP langsung'),
-                          items: spPilihan
-                              .map((item) {
-                                return DropdownMenuItem<String>(
-                                  value: item == 'Tidak ada' ? null : item,
-                                  child: Text(item),
-                                );
-                              })
-                              .where((item) => item.value != null)
-                              .toList(),
+                          decoration: _inputDecoration(),
+                          items: spPilihan.map((item) {
+                            return DropdownMenuItem<String>(
+                              value: item,
+                              child: Text(
+                                item == 'Tidak ada'
+                                    ? 'Tidak ada SP langsung'
+                                    : item,
+                              ),
+                            );
+                          }).toList(),
                           onChanged: (value) {
-                            setDialogState(() => directSp = value);
+                            if (value != null) {
+                              setDialogState(() => directSp = value);
+                            }
                           },
                         ),
-                        const SizedBox(height: 16),
-                        const Text('Keterangan (opsional)'),
+                        const SizedBox(height: 14),
+                        const Text(
+                          'Keterangan (opsional)',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF334155),
+                          ),
+                        ),
                         const SizedBox(height: 6),
                         TextFormField(
                           controller: deskripsiController,
-                          maxLines: 3,
-                          decoration: const InputDecoration(
-                            hintText: 'Tambahkan keterangan pelanggaran',
-                            border: OutlineInputBorder(),
-                            alignLabelWithHint: true,
+                          maxLines: 2,
+                          decoration: _inputDecoration(
+                            hintText: 'Tambahkan keterangan singkat...',
                           ),
                         ),
                       ],
@@ -230,21 +299,53 @@ class _KelolaJenisPelanggaranScreenState
                 ),
               ),
               actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(dialogContext, false),
-                  child: const Text('Batal'),
-                ),
-                ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: primaryBlue,
-                    foregroundColor: Colors.white,
-                  ),
-                  onPressed: () {
-                    if (formKey.currentState!.validate()) {
-                      Navigator.pop(dialogContext, true);
-                    }
-                  },
-                  child: const Text('Simpan'),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () {
+                          FocusScope.of(dialogContext).unfocus();
+                          Navigator.of(dialogContext).pop(false);
+                        },
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: const Color(0xFF475569),
+                          side: BorderSide(color: Colors.grey.shade300),
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        child: const Text(
+                          'Batal',
+                          style: TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: ElevatedButton(
+                        onPressed: () {
+                          if (formKey.currentState!.validate()) {
+                            FocusScope.of(dialogContext).unfocus();
+                            Navigator.of(dialogContext).pop(true);
+                          }
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: primaryBlue,
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        child: const Text(
+                          'Simpan',
+                          style: TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             );
@@ -259,7 +360,7 @@ class _KelolaJenisPelanggaranScreenState
           'name': namaController.text.trim(),
           'category': kategori,
           'points': int.parse(poinController.text.trim()),
-          'direct_sp': directSp,
+          'direct_sp': directSp == 'Tidak ada' ? null : directSp,
           'description': deskripsiController.text.trim().isEmpty
               ? null
               : deskripsiController.text.trim(),
@@ -267,6 +368,7 @@ class _KelolaJenisPelanggaranScreenState
 
         if (data == null) {
           values['is_active'] = 1;
+
           await LocalDatabase.instance.insert(
             'violation_types',
             values,
@@ -282,6 +384,7 @@ class _KelolaJenisPelanggaranScreenState
         await _loadJenisPelanggaran();
 
         if (!mounted) return;
+
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
@@ -294,6 +397,7 @@ class _KelolaJenisPelanggaranScreenState
         );
       } catch (e) {
         if (!mounted) return;
+
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Gagal menyimpan data: $e'),
@@ -303,9 +407,12 @@ class _KelolaJenisPelanggaranScreenState
       }
     }
 
-    namaController.dispose();
-    poinController.dispose();
-    deskripsiController.dispose();
+    // Tunda dispose agar animasi penutupan dialog selesai.
+    Future.delayed(const Duration(milliseconds: 300), () {
+      namaController.dispose();
+      poinController.dispose();
+      deskripsiController.dispose();
+    });
   }
 
   Future<void> _ubahStatus(Map<String, Object?> data) async {
@@ -314,7 +421,10 @@ class _KelolaJenisPelanggaranScreenState
 
     final konfirmasi = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+        ),
         title: Text(aktif ? 'Nonaktifkan jenis ini?' : 'Aktifkan jenis ini?'),
         content: Text(
           aktif
@@ -323,11 +433,15 @@ class _KelolaJenisPelanggaranScreenState
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context, false),
+            onPressed: () => Navigator.of(dialogContext).pop(false),
             child: const Text('Batal'),
           ),
           ElevatedButton(
-            onPressed: () => Navigator.pop(context, true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: primaryBlue,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
             child: const Text('Ya, lanjutkan'),
           ),
         ],
@@ -346,6 +460,7 @@ class _KelolaJenisPelanggaranScreenState
       await _loadJenisPelanggaran();
 
       if (!mounted) return;
+
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -357,8 +472,11 @@ class _KelolaJenisPelanggaranScreenState
       );
     } catch (e) {
       if (!mounted) return;
+
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Gagal mengubah status: $e')),
+        SnackBar(
+          content: Text('Gagal mengubah status: $e'),
+        ),
       );
     }
   }
@@ -366,6 +484,7 @@ class _KelolaJenisPelanggaranScreenState
   @override
   Widget build(BuildContext context) {
     final data = _dataTerfilter;
+
     final aktif = _jenisPelanggaran
         .where((item) => (item['is_active'] as num?)?.toInt() == 1)
         .length;
@@ -387,7 +506,9 @@ class _KelolaJenisPelanggaranScreenState
       body: RefreshIndicator(
         onRefresh: _loadJenisPelanggaran,
         child: _isLoading
-            ? const Center(child: CircularProgressIndicator())
+            ? const Center(
+                child: CircularProgressIndicator(),
+              )
             : _errorMessage != null
                 ? ListView(
                     physics: const AlwaysScrollableScrollPhysics(),
@@ -529,6 +650,7 @@ class _KelolaJenisPelanggaranScreenState
                         ...data.map((item) {
                           final isActive =
                               (item['is_active'] as num?)?.toInt() == 1;
+
                           final poin = item['points'] ?? 0;
                           final nama = item['name']?.toString() ?? '-';
                           final kategori = item['category']?.toString() ?? '-';
@@ -631,25 +753,45 @@ class _KelolaJenisPelanggaranScreenState
                                       child: OutlinedButton.icon(
                                         onPressed: () =>
                                             _tampilkanForm(data: item),
+                                        style: OutlinedButton.styleFrom(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 10,
+                                            vertical: 10,
+                                          ),
+                                        ),
                                         icon: const Icon(
                                           Icons.edit_outlined,
-                                          size: 18,
+                                          size: 16,
                                         ),
-                                        label: const Text('Edit'),
+                                        label: const Text(
+                                          'Edit',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(fontSize: 13),
+                                        ),
                                       ),
                                     ),
                                     const SizedBox(width: 10),
                                     Expanded(
                                       child: OutlinedButton.icon(
                                         onPressed: () => _ubahStatus(item),
+                                        style: OutlinedButton.styleFrom(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 10,
+                                            vertical: 10,
+                                          ),
+                                        ),
                                         icon: Icon(
                                           isActive
                                               ? Icons.pause_circle_outline
                                               : Icons.check_circle_outline,
-                                          size: 18,
+                                          size: 16,
                                         ),
                                         label: Text(
                                           isActive ? 'Nonaktifkan' : 'Aktifkan',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(fontSize: 13),
                                         ),
                                       ),
                                     ),
