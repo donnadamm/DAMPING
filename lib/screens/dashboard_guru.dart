@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import '../services/local_database.dart';
-import 'pelanggaran_screen.dart';
-import 'rekap_guru_screen.dart';
-import 'notifikasi_screen.dart';
-import 'profil_guru_screen.dart';
 import '../services/session_service.dart';
+import '../widgets/exit_confirm_wrapper.dart';
+import 'notifikasi_screen.dart';
+import 'pelanggaran_screen.dart';
+import 'profil_guru_screen.dart';
+import 'rekap_guru_screen.dart';
 
 class DashboardGuruScreen extends StatefulWidget {
   const DashboardGuruScreen({super.key});
@@ -38,55 +39,59 @@ class _DashboardGuruScreenState extends State<DashboardGuruScreen> {
       const ProfilGuruScreen(),
     ];
 
-    return Scaffold(
-      backgroundColor: const Color(0xFFF5F8FC),
-      body: IndexedStack(
-        index: _selectedIndex,
-        children: pages,
-      ),
-      bottomNavigationBar: Container(
-        decoration: BoxDecoration(
-          color: Colors.white,
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.05),
-              blurRadius: 10,
-              offset: const Offset(0, -5),
-            ),
-          ],
+    return ExitConfirmWrapper(
+      selectedIndex: _selectedIndex,
+      onBackToHome: () => _navigateTo(0),
+      child: Scaffold(
+        backgroundColor: const Color(0xFFF5F8FC),
+        body: IndexedStack(
+          index: _selectedIndex,
+          children: pages,
         ),
-        child: BottomNavigationBar(
-          currentIndex: _selectedIndex,
-          onTap: _navigateTo,
-          type: BottomNavigationBarType.fixed,
-          backgroundColor: Colors.white,
-          selectedItemColor: const Color(0xFF246BCE),
-          unselectedItemColor: Colors.grey.shade400,
-          showUnselectedLabels: true,
-          selectedFontSize: 11,
-          unselectedFontSize: 11,
-          items: const [
-            BottomNavigationBarItem(
-              icon: Icon(Icons.home_filled),
-              label: 'Beranda',
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.rule_folder_outlined),
-              label: 'Pelanggaran',
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.pie_chart_outline),
-              label: 'Rekap',
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.notifications_none_rounded),
-              label: 'Notifikasi',
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.person_outline),
-              label: 'Profil',
-            ),
-          ],
+        bottomNavigationBar: Container(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.05),
+                blurRadius: 10,
+                offset: const Offset(0, -5),
+              ),
+            ],
+          ),
+          child: BottomNavigationBar(
+            currentIndex: _selectedIndex,
+            onTap: _navigateTo,
+            type: BottomNavigationBarType.fixed,
+            backgroundColor: Colors.white,
+            selectedItemColor: const Color(0xFF246BCE),
+            unselectedItemColor: Colors.grey.shade400,
+            showUnselectedLabels: true,
+            selectedFontSize: 11,
+            unselectedFontSize: 11,
+            items: const [
+              BottomNavigationBarItem(
+                icon: Icon(Icons.home_filled),
+                label: 'Beranda',
+              ),
+              BottomNavigationBarItem(
+                icon: Icon(Icons.rule_folder_outlined),
+                label: 'Pelanggaran',
+              ),
+              BottomNavigationBarItem(
+                icon: Icon(Icons.pie_chart_outline),
+                label: 'Rekap',
+              ),
+              BottomNavigationBarItem(
+                icon: Icon(Icons.notifications_none_rounded),
+                label: 'Notifikasi',
+              ),
+              BottomNavigationBarItem(
+                icon: Icon(Icons.person_outline),
+                label: 'Profil',
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -222,175 +227,249 @@ class _BerandaGuruContentState extends State<_BerandaGuruContent> {
 
   @override
   Widget build(BuildContext context) {
+    final topPadding = MediaQuery.of(context).padding.top;
+    final teacherName = SessionService.instance.currentUser?.name ?? 'Guru';
+
     return Scaffold(
       backgroundColor: const Color(0xFFF5F8FC),
-      appBar: AppBar(
-        elevation: 0,
-        backgroundColor: _primaryBlue,
-        foregroundColor: Colors.white,
-        title: const Text(
-          'Dashboard Guru',
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
-      ),
       body: RefreshIndicator(
         onRefresh: loadDashboardData,
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                'Halo, ${SessionService.instance.currentUser?.name ?? 'Guru'} 👋',
-                style: const TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.bold,
-                  color: _deepBlue,
-                ),
-              ),
-              const SizedBox(height: 4),
-              const Text(
-                'Selamat datang di DAMPING',
-                style: TextStyle(fontSize: 14, color: Color(0xFF64748B)),
-              ),
-              const SizedBox(height: 24),
-              Row(
+              // Header biru melengkung + 4 Card overlapping ala Dashboard Admin
+              Stack(
+                clipBehavior: Clip.none,
                 children: [
-                  Expanded(
-                    child: _buildStatCard(
-                      icon: Icons.people_outline,
-                      title: 'Total Siswa',
-                      value: _isLoading ? '-' : '$_totalSiswa',
+                  Container(
+                    width: double.infinity,
+                    height: topPadding + 165,
+                    padding: EdgeInsets.fromLTRB(20, topPadding + 18, 20, 0),
+                    decoration: const BoxDecoration(
                       color: _primaryBlue,
-                      onTap: () => widget.onNavigate(2), // Pintasan ke Rekap
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _buildStatCard(
-                      icon: Icons.warning_amber_rounded,
-                      title: 'Pelanggaran',
-                      value: _isLoading ? '-' : '$_totalPelanggaran',
-                      color: const Color(0xFFE88A00),
-                      onTap: () =>
-                          widget.onNavigate(1), // Pintasan ke Pelanggaran
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: _buildStatCard(
-                      icon: Icons.calendar_month_outlined,
-                      title: 'Bulan Ini',
-                      value: _isLoading ? '-' : '$_pelanggaranBulanIni',
-                      color: const Color(0xFF27A9D6),
-                      onTap: () => widget.onNavigate(2), // Pintasan ke Rekap
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _buildStatCard(
-                      icon: Icons.report_problem_outlined,
-                      title: 'Siswa SP',
-                      value: _isLoading ? '-' : '$_siswaSP',
-                      color: const Color(0xFFE5394F),
-                      onTap: () =>
-                          widget.onNavigate(1), // Pintasan ke Pelanggaran
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 28),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text(
-                    'Pelanggaran Terbaru',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: _deepBlue,
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: () => widget.onNavigate(1),
-                    child: const Text(
-                      'Lihat Semua >',
-                      style: TextStyle(
-                        color: _primaryBlue,
-                        fontWeight: FontWeight.bold,
+                      borderRadius: BorderRadius.only(
+                        bottomLeft: Radius.circular(30),
+                        bottomRight: Radius.circular(30),
                       ),
                     ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const CircleAvatar(
+                          radius: 26,
+                          backgroundColor: Colors.white,
+                          child: Icon(
+                            Icons.person_rounded,
+                            size: 30,
+                            color: _primaryBlue,
+                          ),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                'Halo, $teacherName 👋',
+                                style: const TextStyle(
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.white,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              const SizedBox(height: 4),
+                              const Text(
+                                'Selamat datang di DAMPING',
+                                style: TextStyle(
+                                  fontSize: 13.5,
+                                  color: Colors.white70,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Container(
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.18),
+                            shape: BoxShape.circle,
+                          ),
+                          child: IconButton(
+                            icon: const Icon(
+                              Icons.notifications_none_rounded,
+                              color: Colors.white,
+                              size: 24,
+                            ),
+                            onPressed: () => widget.onNavigate(3),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  // 4 Card Statistik yang sedikit menumpuk ke atas header biru
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(20, topPadding + 100, 20, 0),
+                    child: Column(
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _buildStatCard(
+                                icon: Icons.people_outline_rounded,
+                                title: 'Total Siswa',
+                                value: _isLoading ? '-' : '$_totalSiswa',
+                                iconColor: _primaryBlue,
+                                onTap: () => widget.onNavigate(2),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: _buildStatCard(
+                                icon: Icons.warning_amber_rounded,
+                                title: 'Pelanggaran',
+                                value: _isLoading ? '-' : '$_totalPelanggaran',
+                                iconColor: const Color(0xFFE88A00),
+                                onTap: () => widget.onNavigate(1),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _buildStatCard(
+                                icon: Icons.calendar_month_outlined,
+                                title: 'Bulan Ini',
+                                value:
+                                    _isLoading ? '-' : '$_pelanggaranBulanIni',
+                                iconColor: const Color(0xFF27A9D6),
+                                onTap: () => widget.onNavigate(2),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: _buildStatCard(
+                                icon: Icons.report_problem_outlined,
+                                title: 'Siswa SP',
+                                value: _isLoading ? '-' : '$_siswaSP',
+                                iconColor: const Color(0xFFE5394F),
+                                onTap: () => widget.onNavigate(1),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
-              const SizedBox(height: 10),
-              if (_isLoading)
-                const Center(
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(vertical: 24),
-                    child: CircularProgressIndicator(),
-                  ),
-                )
-              else if (_pelanggaranTerbaru.isEmpty)
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: const Center(
-                    child: Text(
-                      'Belum ada data pelanggaran tercatat.',
-                      style: TextStyle(color: Color(0xFF64748B)),
-                    ),
-                  ),
-                )
-              else
-                ..._pelanggaranTerbaru.map((item) {
-                  final nama = (item['nama'] ?? 'Siswa').toString();
-                  final jenis =
-                      (item['jenis_pelanggaran'] ?? 'Pelanggaran').toString();
-                  final tanggal = (item['tanggal'] ?? '-').toString();
-                  final poin = (item['poin'] ?? 0).toString();
-                  final totalPoin = (item['total_poin'] as num?)?.toInt() ?? 0;
-                  final status = _getStatusFromPoin(totalPoin);
 
-                  return _buildViolationCard(
-                    nama: nama,
-                    pelanggaran: jenis,
-                    tanggal: tanggal,
-                    poin: '$poin poin',
-                    status: status['label'] as String,
-                    statusColor: status['bg'] as Color,
-                    statusTextColor: status['text'] as Color,
-                    onTap: () => widget.onNavigate(1),
-                  );
-                }),
-              const SizedBox(height: 24),
-              SizedBox(
-                width: double.infinity,
-                height: 52,
-                child: ElevatedButton.icon(
-                  onPressed: () => widget.onNavigate(1),
-                  icon: const Icon(Icons.warning_amber_rounded),
-                  label: const Text(
-                    'Kelola Pelanggaran',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-                  ),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: _primaryBlue,
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
+              // Konten bawah (Pelanggaran Terbaru & Tombol Kelola Pelanggaran)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 24, 20, 28),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text(
+                          'Pelanggaran Terbaru',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: _deepBlue,
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () => widget.onNavigate(1),
+                          child: const Text(
+                            'Lihat Semua >',
+                            style: TextStyle(
+                              color: _primaryBlue,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
+                    const SizedBox(height: 8),
+                    if (_isLoading)
+                      const Center(
+                        child: Padding(
+                          padding: EdgeInsets.symmetric(vertical: 24),
+                          child: CircularProgressIndicator(),
+                        ),
+                      )
+                    else if (_pelanggaranTerbaru.isEmpty)
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(20),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: const Center(
+                          child: Text(
+                            'Belum ada data pelanggaran tercatat.',
+                            style: TextStyle(color: Color(0xFF64748B)),
+                          ),
+                        ),
+                      )
+                    else
+                      ..._pelanggaranTerbaru.map((item) {
+                        final nama = (item['nama'] ?? 'Siswa').toString();
+                        final jenis =
+                            (item['jenis_pelanggaran'] ?? 'Pelanggaran')
+                                .toString();
+                        final tanggal = (item['tanggal'] ?? '-').toString();
+                        final poin = (item['poin'] ?? 0).toString();
+                        final totalPoin =
+                            (item['total_poin'] as num?)?.toInt() ?? 0;
+                        final status = _getStatusFromPoin(totalPoin);
+
+                        return _buildViolationCard(
+                          nama: nama,
+                          pelanggaran: jenis,
+                          tanggal: tanggal,
+                          poin: '$poin poin',
+                          status: status['label'] as String,
+                          statusColor: status['bg'] as Color,
+                          statusTextColor: status['text'] as Color,
+                          onTap: () => widget.onNavigate(1),
+                        );
+                      }),
+                    const SizedBox(height: 20),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 52,
+                      child: ElevatedButton.icon(
+                        onPressed: () => widget.onNavigate(1),
+                        icon: const Icon(Icons.warning_amber_rounded),
+                        label: const Text(
+                          'Kelola Pelanggaran',
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: _primaryBlue,
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
@@ -404,7 +483,7 @@ class _BerandaGuruContentState extends State<_BerandaGuruContent> {
     required IconData icon,
     required String title,
     required String value,
-    required Color color,
+    required Color iconColor,
     required VoidCallback onTap,
   }) {
     return Container(
@@ -414,8 +493,8 @@ class _BerandaGuruContentState extends State<_BerandaGuruContent> {
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 8,
-            offset: const Offset(0, 3),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
           ),
         ],
       ),
@@ -433,23 +512,28 @@ class _BerandaGuruContentState extends State<_BerandaGuruContent> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      title,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        color: Color(0xFF64748B),
+                    Expanded(
+                      child: Text(
+                        title,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
+                          color: Color(0xFF64748B),
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    Icon(icon, color: color, size: 22),
+                    Icon(icon, color: iconColor, size: 22),
                   ],
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 12),
                 Text(
                   value,
-                  style: TextStyle(
+                  style: const TextStyle(
                     fontSize: 26,
                     fontWeight: FontWeight.bold,
-                    color: color,
+                    color: _deepBlue,
                   ),
                 ),
               ],
