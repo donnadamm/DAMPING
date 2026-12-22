@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../services/local_database.dart';
+import '../services/session_service.dart';
 import 'login_screen.dart';
 
 class ProfilAdminScreen extends StatefulWidget {
@@ -9,12 +11,49 @@ class ProfilAdminScreen extends StatefulWidget {
 }
 
 class _ProfilAdminScreenState extends State<ProfilAdminScreen> {
-  String _nama = 'Rizky Ardiansyah';
+  String _nama = 'Admin';
   String _email = 'admin@damping.sch.id';
-  String _noHp = '081234567890';
+  String _noHp = '-';
   bool _notifPelanggaran = true;
   bool _notifSP = true;
   bool _notifRekap = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadAdminProfile();
+  }
+
+  Future<void> _loadAdminProfile() async {
+    try {
+      final user = SessionService.instance.currentUser;
+      String nama = user?.name ?? 'Admin';
+      String noHp = user?.phone ?? '-';
+
+      if (user?.id != null) {
+        final db = await LocalDatabase.instance.database;
+        final rows = await db.query(
+          'users',
+          columns: ['name', 'phone'],
+          where: 'id = ?',
+          whereArgs: [user!.id],
+          limit: 1,
+        );
+        if (rows.isNotEmpty) {
+          nama = (rows.first['name'] ?? nama).toString();
+          noHp = (rows.first['phone'] ?? noHp).toString();
+        }
+      }
+
+      if (!mounted) return;
+      setState(() {
+        _nama = nama;
+        _noHp = noHp;
+      });
+    } catch (_) {
+      // Abaikan jika gagal memuat agar layar tetap bisa dibuka
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -241,16 +280,53 @@ class _ProfilAdminScreenState extends State<ProfilAdminScreen> {
                   width: double.infinity,
                   height: 48,
                   child: ElevatedButton(
-                    onPressed: () {
+                    onPressed: () async {
+                      final newName = namaCtrl.text.trim();
+                      final newEmail = emailCtrl.text.trim();
+                      final newPhone = hpCtrl.text.trim();
+                      final user = SessionService.instance.currentUser;
+
+                      if (newName.isEmpty || newPhone.isEmpty) {
+                        return;
+                      }
+
+                      if (user?.id != null) {
+                        final db = await LocalDatabase.instance.database;
+                        await db.update(
+                          'users',
+                          <String, Object?>{
+                            'name': newName,
+                            'phone': newPhone,
+                          },
+                          where: 'id = ?',
+                          whereArgs: [user!.id],
+                        );
+
+                        SessionService.instance.setSession(
+                          UserSession(
+                            id: user.id,
+                            name: newName,
+                            phone: newPhone,
+                            role: user.role,
+                            identityNumber: user.identityNumber,
+                            position: user.position,
+                            classId: user.classId,
+                            studentId: user.studentId,
+                            isLegacy: user.isLegacy,
+                          ),
+                        );
+                      }
+
+                      if (!mounted) return;
                       setState(() {
-                        if (namaCtrl.text.trim().isNotEmpty) {
-                          _nama = namaCtrl.text.trim();
-                        }
-                        _email = emailCtrl.text.trim();
-                        _noHp = hpCtrl.text.trim();
+                        _nama = newName;
+                        _email = newEmail;
+                        _noHp = newPhone;
                       });
 
-                      Navigator.pop(ctx);
+                      if (ctx.mounted) {
+                        Navigator.pop(ctx);
+                      }
 
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(
@@ -625,6 +701,7 @@ class _ProfilAdminScreenState extends State<ProfilAdminScreen> {
           ),
           ElevatedButton(
             onPressed: () {
+              SessionService.instance.clearSession();
               Navigator.pushAndRemoveUntil(
                 context,
                 MaterialPageRoute(builder: (context) => const LoginScreen()),

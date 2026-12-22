@@ -8,6 +8,7 @@ import 'profil_admin_screen.dart';
 import 'notifikasi_screen.dart';
 import '../services/local_database.dart';
 import '../services/notification_service.dart';
+import '../services/session_service.dart';
 
 class DashboardAdminScreen extends StatefulWidget {
   const DashboardAdminScreen({super.key});
@@ -100,6 +101,7 @@ class _BerandaAdminContentState extends State<_BerandaAdminContent> {
   static const Color deepBlue = Color(0xFF163B75);
   static const Color backgroundColor = Color(0xFFF5F8FC);
 
+  String _adminName = 'Admin';
   int totalSiswa = 0;
   int totalGuru = 0;
   int totalOrangTua = 0;
@@ -126,6 +128,22 @@ class _BerandaAdminContentState extends State<_BerandaAdminContent> {
 
     try {
       final db = await LocalDatabase.instance.database;
+      final sessionUser = SessionService.instance.currentUser;
+      String adminName = sessionUser?.name ?? 'Admin';
+
+      if (sessionUser?.id != null) {
+        final adminRows = await db.query(
+          'users',
+          columns: ['name'],
+          where: 'id = ?',
+          whereArgs: [sessionUser!.id],
+          limit: 1,
+        );
+        if (adminRows.isNotEmpty) {
+          final dbName = (adminRows.first['name'] ?? '').toString().trim();
+          if (dbName.isNotEmpty) adminName = dbName;
+        }
+      }
 
       final siswaResult = await db.rawQuery(
         'SELECT COUNT(*) AS total FROM students',
@@ -159,6 +177,7 @@ class _BerandaAdminContentState extends State<_BerandaAdminContent> {
       if (!mounted) return;
 
       setState(() {
+        _adminName = adminName;
         totalSiswa = (siswaResult.first['total'] as int?) ?? 0;
         totalGuru = (guruResult.first['total'] as int?) ?? 0;
         totalOrangTua = (orangTuaResult.first['total'] as int?) ?? 0;
@@ -441,20 +460,22 @@ class _BerandaAdminContentState extends State<_BerandaAdminContent> {
                         ),
                       ),
                       const SizedBox(width: 14),
-                      const Expanded(
+                      Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Halo, Admin',
-                              style: TextStyle(
+                              'Halo, $_adminName',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
                                 fontSize: 20,
                                 fontWeight: FontWeight.bold,
                                 color: Colors.white,
                               ),
                             ),
-                            SizedBox(height: 3),
-                            Text(
+                            const SizedBox(height: 3),
+                            const Text(
                               'Administrator Sekolah',
                               style: TextStyle(
                                 fontSize: 13,
