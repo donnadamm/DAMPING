@@ -44,17 +44,27 @@ class _SplashScreenState extends State<SplashScreen>
 
     _controller.forward();
 
-    _navigationTimer = Timer(const Duration(milliseconds: 1400), () {
-      if (!mounted) return;
-      final user = SessionService.instance.currentUser;
-      final route = switch (user?.role) {
-        'admin' => '/dashboard_admin',
-        'guru' => '/dashboard_guru',
-        'parent' || 'orang_tua' => '/dashboard_parent',
-        _ => '/login',
-      };
-      Navigator.pushReplacementNamed(context, route);
-    });
+    _navigationTimer = Timer(
+      const Duration(milliseconds: 1400),
+      () {
+        _navigateAfterSplash();
+      },
+    );
+  }
+
+  Future<void> _navigateAfterSplash() async {
+    final user = await SessionService.instance.restoreSession();
+
+    if (!mounted) return;
+
+    final route = switch (user?.role) {
+      'admin' => '/dashboard_admin',
+      'guru' => '/dashboard_guru',
+      'parent' || 'orang_tua' => '/dashboard_parent',
+      _ => '/login',
+    };
+
+    Navigator.pushReplacementNamed(context, route);
   }
 
   @override

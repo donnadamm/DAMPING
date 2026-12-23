@@ -12,14 +12,62 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   final _phoneController = TextEditingController();
   final _passwordController = TextEditingController();
+  final _phoneFocusNode = FocusNode();
   bool _isPasswordVisible = false;
   bool _isLoading = false;
   List<Map<String, dynamic>> _savedAccounts = [];
+  List<Map<String, dynamic>> _filteredSuggestions = [];
+  bool _showSuggestions = false;
 
   @override
   void initState() {
     super.initState();
+    _phoneFocusNode.addListener(_onPhoneFocusChange);
+    _phoneController.addListener(_onPhoneChanged);
     _loadSavedLoginData();
+  }
+
+  void _onPhoneFocusChange() {
+    if (!mounted) return;
+    if (_phoneFocusNode.hasFocus) {
+      _updateSuggestions(_phoneController.text);
+    } else {
+      Future.delayed(const Duration(milliseconds: 140), () {
+        if (mounted && !_phoneFocusNode.hasFocus) {
+          setState(() => _showSuggestions = false);
+        }
+      });
+    }
+  }
+
+  void _onPhoneChanged() {
+    if (!mounted) return;
+    _updateSuggestions(_phoneController.text);
+  }
+
+  void _updateSuggestions(String rawQuery) {
+    final query = rawQuery.trim().toLowerCase();
+    if (query.isEmpty) {
+      setState(() {
+        _filteredSuggestions = const [];
+        _showSuggestions = false;
+      });
+      return;
+    }
+
+    final matches = _savedAccounts
+        .where((acc) {
+          final phone = (acc['phone'] ?? '').toString().toLowerCase();
+          final name = (acc['name'] ?? '').toString().toLowerCase();
+          return phone.contains(query) || name.contains(query);
+        })
+        .take(4)
+        .toList();
+
+    setState(() {
+      _filteredSuggestions = matches;
+      _showSuggestions = _phoneFocusNode.hasFocus && matches.isNotEmpty;
+    });
   }
 
   Future<void> _loadSavedLoginData() async {
@@ -34,8 +82,24 @@ class _LoginScreenState extends State<LoginScreen> {
     });
   }
 
+  String _roleSubtitle(String role) {
+    switch (role) {
+      case 'admin':
+        return 'Admin';
+      case 'guru':
+        return 'Guru';
+      case 'orang_tua':
+        return 'Orang Tua';
+      default:
+        return role;
+    }
+  }
+
   @override
   void dispose() {
+    _phoneFocusNode.removeListener(_onPhoneFocusChange);
+    _phoneController.removeListener(_onPhoneChanged);
+    _phoneFocusNode.dispose();
     _phoneController.dispose();
     _passwordController.dispose();
     super.dispose();
@@ -44,7 +108,10 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _handleLogin() async {
     if (_isLoading) return;
     FocusScope.of(context).unfocus();
-    setState(() => _isLoading = true);
+    setState(() {
+      _isLoading = true;
+      _showSuggestions = false;
+    });
 
     try {
       final result = await AuthService.instance.login(
@@ -236,73 +303,153 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                     ),
                   ),
-                  if (_savedAccounts.isNotEmpty) ...[
-                    const SizedBox(height: 14),
-                    SizedBox(
-                      height: 38,
-                      child: ListView.separated(
-                        scrollDirection: Axis.horizontal,
-                        itemCount: _savedAccounts.length,
-                        separatorBuilder: (_, __) => const SizedBox(width: 8),
-                        itemBuilder: (context, index) {
-                          final acc = _savedAccounts[index];
-                          final name = (acc['name'] ?? '').toString();
-                          final phone = (acc['phone'] ?? '').toString();
-                          final isSelected =
-                              _phoneController.text.trim() == phone;
-                          return ChoiceChip(
-                            label: Text(
-                              '$name • $phone',
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: isSelected
-                                    ? Colors.white
-                                    : const Color(0xFF0C356A),
-                              ),
+                  const SizedBox(height: 26),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      TextField(
+                        controller: _phoneController,
+                        focusNode: _phoneFocusNode,
+                        keyboardType: TextInputType.phone,
+                        textInputAction: TextInputAction.next,
+                        decoration: InputDecoration(
+                          hintText: 'Nomor HP (contoh: 081234567890)',
+                          hintStyle: TextStyle(
+                            color: Colors.grey.shade400,
+                            fontSize: 13.5,
+                          ),
+                          prefixIcon: const Icon(
+                            Icons.smartphone_rounded,
+                            color: Color(0xFF2C7DEB),
+                          ),
+                          filled: true,
+                          fillColor: Colors.white,
+                          contentPadding:
+                              const EdgeInsets.symmetric(vertical: 16),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            borderSide: BorderSide(color: Colors.grey.shade300),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            borderSide: const BorderSide(
+                              color: Color(0xFF2C7DEB),
+                              width: 1.5,
                             ),
-                            selected: isSelected,
-                            selectedColor: const Color(0xFF2C7DEB),
-                            backgroundColor: const Color(0xFFEBF3FF),
-                            onSelected: (_) {
-                              setState(() {
-                                _phoneController.text = phone;
-                              });
-                            },
-                          );
-                        },
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 22),
-                  TextField(
-                    controller: _phoneController,
-                    keyboardType: TextInputType.phone,
-                    textInputAction: TextInputAction.next,
-                    decoration: InputDecoration(
-                      hintText: 'Nomor HP (contoh: 081234567890)',
-                      hintStyle: TextStyle(
-                        color: Colors.grey.shade400,
-                        fontSize: 13.5,
-                      ),
-                      prefixIcon: const Icon(
-                        Icons.smartphone_rounded,
-                        color: Color(0xFF2C7DEB),
-                      ),
-                      filled: true,
-                      fillColor: Colors.white,
-                      contentPadding: const EdgeInsets.symmetric(vertical: 16),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide: BorderSide(color: Colors.grey.shade300),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide: const BorderSide(
-                          color: Color(0xFF2C7DEB),
-                          width: 1.5,
+                          ),
                         ),
                       ),
-                    ),
+                      if (_showSuggestions)
+                        Container(
+                          margin: const EdgeInsets.only(top: 6),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.98),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: const Color(0xFF2C7DEB)
+                                  .withValues(alpha: 0.25),
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: const Color(0xFF0C356A)
+                                    .withValues(alpha: 0.10),
+                                blurRadius: 16,
+                                offset: const Offset(0, 6),
+                              ),
+                            ],
+                          ),
+                          child: ListView.separated(
+                            shrinkWrap: true,
+                            physics: const NeverScrollableScrollPhysics(),
+                            padding: const EdgeInsets.symmetric(vertical: 4),
+                            itemCount: _filteredSuggestions.length,
+                            separatorBuilder: (_, __) => Divider(
+                              height: 1,
+                              indent: 14,
+                              endIndent: 14,
+                              color: Colors.grey.shade200,
+                            ),
+                            itemBuilder: (context, index) {
+                              final acc = _filteredSuggestions[index];
+                              final name = (acc['name'] ?? '').toString();
+                              final phone = (acc['phone'] ?? '').toString();
+                              final role = _roleSubtitle(
+                                (acc['role'] ?? '').toString(),
+                              );
+                              return InkWell(
+                                borderRadius: BorderRadius.circular(12),
+                                onTap: () {
+                                  _phoneController
+                                      .removeListener(_onPhoneChanged);
+                                  _phoneController.text = phone;
+                                  _phoneController.selection =
+                                      TextSelection.fromPosition(
+                                    TextPosition(offset: phone.length),
+                                  );
+                                  _phoneController.addListener(_onPhoneChanged);
+                                  setState(() => _showSuggestions = false);
+                                  FocusScope.of(context).requestFocus();
+                                },
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                    vertical: 10,
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Container(
+                                        width: 32,
+                                        height: 32,
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFFEBF3FF),
+                                          borderRadius:
+                                              BorderRadius.circular(10),
+                                        ),
+                                        child: const Icon(
+                                          Icons.history_rounded,
+                                          size: 17,
+                                          color: Color(0xFF2C7DEB),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 11),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              phone,
+                                              style: const TextStyle(
+                                                fontSize: 13.5,
+                                                fontWeight: FontWeight.w700,
+                                                color: Color(0xFF0C356A),
+                                              ),
+                                            ),
+                                            Text(
+                                              '$name • $role',
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                fontSize: 11.5,
+                                                color: Colors.grey.shade600,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      Icon(
+                                        Icons.north_west_rounded,
+                                        size: 16,
+                                        color: Colors.grey.shade400,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                    ],
                   ),
                   const SizedBox(height: 14),
                   TextField(

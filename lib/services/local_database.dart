@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
 
@@ -21,7 +23,7 @@ class LocalDatabase {
 
     final db = await openDatabase(
       path,
-      version: 4,
+      version: 5,
       onConfigure: (db) async {
         await db.execute('PRAGMA foreign_keys = ON');
       },
@@ -36,6 +38,7 @@ class LocalDatabase {
             CHECK(role IN ('admin', 'guru', 'orang_tua')),
           identity_number TEXT,
           position TEXT,
+          avatar_path TEXT,
           class_id INTEGER,
           student_id INTEGER,
           is_active INTEGER NOT NULL DEFAULT 1,
@@ -243,6 +246,15 @@ class LocalDatabase {
             CREATE INDEX IF NOT EXISTS idx_violations_sp_verif
             ON violations(status_verifikasi_sp)
           ''');
+        }
+
+        if (oldVersion < 5) {
+          await _ensureColumnExists(
+            db,
+            table: 'users',
+            column: 'avatar_path',
+            definition: 'TEXT',
+          );
         }
       },
     );

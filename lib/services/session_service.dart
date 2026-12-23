@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'package:sqflite/sqflite.dart';
@@ -80,19 +81,153 @@ class SessionService {
 
   static const String _lastPhoneKey = 'last_login_phone';
 
+  static const String _persistentSessionKey = 'persistent_user_session';
+
   UserSession? _currentUser;
 
   UserSession? get currentUser => _currentUser;
 
   void setSession(UserSession session) {
     _currentUser = session;
+
     if (session.phone.trim().isNotEmpty) {
-      saveLastLoginPhone(session.phone.trim());
+      unawaited(saveLastLoginPhone(session.phone.trim()));
     }
+
+    unawaited(_savePersistentSession(session));
   }
 
-  void clearSession() {
+  Future<void> clearSession() async {
     _currentUser = null;
+    await _deletePersistentSession();
+  }
+
+  Future<void> _savePersistentSession(UserSession session) async {
+    try {
+      final db = await LocalDatabase.instance.database;
+      await _ensureSettingsTable(db);
+
+      final data = session.isLegacy
+          ? {
+              'isLegacy': true,
+              'name': session.name,
+              'phone': session.phone,
+              'role': session.role,
+              'identityNumber': session.identityNumber,
+              'position': session.position,
+              'classId': session.classId,
+              'studentId': session.studentId,
+            }
+          : {
+              'isLegacy': false,
+              'id': session.id,
+            };
+
+      await db.insert(
+        'app_settings',
+        {
+          'key': _persistentSessionKey,
+          'value': jsonEncode(data),
+          'updated_at': DateTime.now().toIso8601String(),
+        },
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+    } catch (_) {}
+  }
+
+  Future<void> _deletePersistentSession() async {
+    try {
+      final db = await LocalDatabase.instance.database;
+      await _ensureSettingsTable(db);
+
+      await db.delete(
+        'app_settings',
+        where: 'key = ?',
+        whereArgs: [_persistentSessionKey],
+      );
+    } catch (_) {}
+  }
+
+  Future<UserSession?> restoreSession() async {
+    try {
+      final db = await LocalDatabase.instance.database;
+      await _ensureSettingsTable(db);
+
+      final rows = await db.query(
+        'app_settings',
+        columns: ['value'],
+        where: 'key = ?',
+        whereArgs: [_persistentSessionKey],
+        limit: 1,
+      );
+
+      if (rows.isEmpty) return null;
+
+      final rawData = jsonDecode(
+        (rows.first['value'] ?? '').toString(),
+      );
+
+      if (rawData is! Map<String, dynamic>) {
+        await _deletePersistentSession();
+        return null;
+      }
+
+      if (rawData['isLegacy'] == true) {
+        final user = UserSession(
+          name: (rawData['name'] ?? '').toString(),
+          phone: (rawData['phone'] ?? '').toString(),
+          role: (rawData['role'] ?? '').toString(),
+          identityNumber: rawData['identityNumber']?.toString(),
+          position: rawData['position']?.toString(),
+          classId: (rawData['classId'] as num?)?.toInt(),
+          studentId: (rawData['studentId'] as num?)?.toInt(),
+          isLegacy: true,
+        );
+
+        _currentUser = user;
+        return user;
+      }
+
+      final userId = (rawData['id'] as num?)?.toInt();
+
+      if (userId == null) {
+        await _deletePersistentSession();
+        return null;
+      }
+
+      final users = await db.query(
+        'users',
+        where: 'id = ? AND is_active = ?',
+        whereArgs: [userId, 1],
+        limit: 1,
+      );
+
+      if (users.isEmpty) {
+        await _deletePersistentSession();
+        return null;
+      }
+
+      final row = users.first;
+
+      final user = UserSession(
+        id: (row['id'] as num?)?.toInt(),
+        name: (row['name'] ?? '').toString(),
+        phone: (row['phone'] ?? '').toString(),
+        role: (row['role'] ?? '').toString(),
+        identityNumber: row['identity_number']?.toString(),
+        position: row['position']?.toString(),
+        classId: (row['class_id'] as num?)?.toInt(),
+        studentId: (row['student_id'] as num?)?.toInt(),
+        isLegacy: false,
+      );
+
+      _currentUser = user;
+      return user;
+    } catch (_) {
+      await _deletePersistentSession();
+      _currentUser = null;
+      return null;
+    }
   }
 
   Future<void> _ensureSettingsTable(Database db) async {
@@ -195,7 +330,9 @@ class SessionService {
       identityNumber: identityNumber?.trim(),
       position: position?.trim(),
     );
+
     await saveLastLoginPhone(phone.trim());
+    await _savePersistentSession(_currentUser!);
     return null;
   }
 

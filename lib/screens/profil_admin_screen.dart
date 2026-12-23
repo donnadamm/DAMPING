@@ -686,13 +686,19 @@ class _ProfilAdminScreenState extends State<ProfilAdminScreen> {
     );
   }
 
-    Future<void> _showLogoutDialog(BuildContext context) async {
+  Future<void> _showLogoutDialog(BuildContext context) async {
     final confirm = await showLogoutConfirmDialog(context);
+
     if (confirm && context.mounted) {
-      SessionService.instance.clearSession();
+      await SessionService.instance.clearSession();
+
+      if (!context.mounted) return;
+
       Navigator.pushAndRemoveUntil(
         context,
-        MaterialPageRoute(builder: (context) => const LoginScreen()),
+        MaterialPageRoute(
+          builder: (context) => const LoginScreen(),
+        ),
         (route) => false,
       );
     }
