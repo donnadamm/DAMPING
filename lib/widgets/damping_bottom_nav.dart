@@ -28,7 +28,6 @@ class DampingBottomNav extends StatelessWidget {
     required this.items,
   });
 
-
   @override
   Widget build(BuildContext context) {
     final bottomPadding = MediaQuery.of(context).padding.bottom;

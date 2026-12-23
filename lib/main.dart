@@ -12,10 +12,11 @@ import 'screens/rekap_guru_screen.dart';
 import 'screens/pengaturan_screen.dart';
 import 'screens/kelola_jenis_pelanggaran_screen.dart';
 import 'screens/splash_screen.dart';
+import 'dart:async';
 
-Future<void> main() async {
+void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  await initializeDateFormatting('id_ID', null);
+  unawaited(initializeDateFormatting('id_ID', null));
 
   runApp(const DampingApp());
 }

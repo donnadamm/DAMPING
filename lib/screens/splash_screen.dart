@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import '../services/session_service.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -43,9 +44,16 @@ class _SplashScreenState extends State<SplashScreen>
 
     _controller.forward();
 
-    _navigationTimer = Timer(const Duration(seconds: 3), () {
+    _navigationTimer = Timer(const Duration(milliseconds: 1400), () {
       if (!mounted) return;
-      Navigator.pushReplacementNamed(context, '/login');
+      final user = SessionService.instance.currentUser;
+      final route = switch (user?.role) {
+        'admin' => '/dashboard_admin',
+        'guru' => '/dashboard_guru',
+        'parent' || 'orang_tua' => '/dashboard_parent',
+        _ => '/login',
+      };
+      Navigator.pushReplacementNamed(context, route);
     });
   }
 
