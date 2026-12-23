@@ -1,5 +1,8 @@
+import 'dart:async';
 import 'dart:convert';
+
 import 'package:crypto/crypto.dart';
+
 import '../data/dummy_data.dart';
 import 'local_database.dart';
 import 'session_service.dart';
@@ -7,7 +10,7 @@ import 'session_service.dart';
 class AuthResult {
   final bool success;
   final String? errorMessage;
-  final String? role; // 'admin' | 'guru' | 'orang_tua'
+  final String? role;
   final String? dashboardRoute;
 
   const AuthResult({
@@ -27,11 +30,24 @@ class AuthService {
     return sha256.convert(utf8.encode(password)).toString();
   }
 
+  Future<List<Map<String, Object?>>> getRegisteredAccounts() async {
+    final db = await LocalDatabase.instance.database;
+
+    return db.query(
+      'users',
+      columns: ['id', 'name', 'phone', 'role', 'position'],
+      where: 'is_active = ?',
+      whereArgs: [1],
+      orderBy: 'id DESC',
+    );
+  }
+
   Future<AuthResult> login({
     required String phone,
     required String password,
   }) async {
     final trimmedPhone = phone.trim();
+
     if (trimmedPhone.isEmpty || password.isEmpty) {
       return const AuthResult(
         success: false,
@@ -40,6 +56,7 @@ class AuthService {
     }
 
     final db = await LocalDatabase.instance.database;
+
     final users = await db.query(
       'users',
       where: 'phone = ? AND is_active = ?',
@@ -56,7 +73,6 @@ class AuthService {
         final role = (user['role'] ?? '').toString();
         int? studentId = (user['student_id'] as num?)?.toInt();
 
-        // Otomatis hubungkan ke siswa pertama jika role orang_tua belum punya student_id
         if (role == 'orang_tua' && studentId == null) {
           final students = await db.query(
             'students',
@@ -92,6 +108,9 @@ class AuthService {
             isLegacy: false,
           ),
         );
+
+        await SessionService.instance.saveLastLoginPhone(trimmedPhone);
+
         return AuthResult(
           success: true,
           role: role,
@@ -105,7 +124,6 @@ class AuthService {
       );
     }
 
-    // Fallback akun DummyData agar akun lama tetap dapat digunakan
     final legacyAccounts = [
       ...DummyData.admin,
       ...DummyData.guru,
@@ -115,6 +133,7 @@ class AuthService {
     for (final account in legacyAccounts) {
       if (account['hp'] == trimmedPhone && account['password'] == password) {
         final rawRole = (account['role'] ?? '').toString();
+
         final normalizedRole = rawRole == 'Admin'
             ? 'admin'
             : rawRole.startsWith('Guru')
@@ -123,7 +142,6 @@ class AuthService {
 
         int? legacyStudentId;
 
-        // Hubungkan juga akun orang tua DummyData ke siswa pertama di SQLite
         if (normalizedRole == 'orang_tua') {
           final students = await db.query(
             'students',
@@ -147,6 +165,8 @@ class AuthService {
             isLegacy: true,
           ),
         );
+
+        await SessionService.instance.saveLastLoginPhone(trimmedPhone);
 
         return AuthResult(
           success: true,
@@ -178,6 +198,7 @@ class AuthService {
   Future<bool> isPhoneRegistered(String phone) async {
     final clean = phone.trim();
     final db = await LocalDatabase.instance.database;
+
     final rows = await db.query(
       'users',
       columns: ['id'],
@@ -185,6 +206,7 @@ class AuthService {
       whereArgs: [clean],
       limit: 1,
     );
+
     if (rows.isNotEmpty) return true;
 
     final legacyAccounts = [
@@ -192,6 +214,7 @@ class AuthService {
       ...DummyData.guru,
       ...DummyData.orangTua,
     ];
+
     return legacyAccounts.any((acc) => acc['hp'] == clean);
   }
 
@@ -201,27 +224,36 @@ class AuthService {
   }) async {
     final clean = phone.trim();
     final db = await LocalDatabase.instance.database;
+
     final updated = await db.update(
       'users',
       {'password_hash': hashPassword(newPassword)},
       where: 'phone = ?',
       whereArgs: [clean],
     );
+
     if (updated == 0) {
       return 'Password berhasil disimulasikan untuk akun demo. '
           'Untuk akun tersimpan di database, silakan daftar ulang atau login menggunakan akun SQLite.';
     }
+
     return null;
   }
 
   Future<List<Map<String, Object?>>> getClasses() async {
     final db = await LocalDatabase.instance.database;
-    return db.query('classes', orderBy: 'name ASC');
+
+    return db.query(
+      'classes',
+      orderBy: 'name ASC',
+    );
   }
 
-  Future<List<Map<String, Object?>>> getStudentsWithClass(
-      {int? classId}) async {
+  Future<List<Map<String, Object?>>> getStudentsWithClass({
+    int? classId,
+  }) async {
     final db = await LocalDatabase.instance.database;
+
     if (classId != null) {
       return db.rawQuery('''
         SELECT s.id, s.nis, s.name, s.class_id, c.name AS class_name
@@ -231,6 +263,7 @@ class AuthService {
         ORDER BY s.name ASC
       ''', [classId]);
     }
+
     return db.rawQuery('''
       SELECT s.id, s.nis, s.name, s.class_id, c.name AS class_name
       FROM students s
@@ -241,6 +274,7 @@ class AuthService {
 
   Future<Map<String, Object?>?> findStudentByNis(String nis) async {
     final db = await LocalDatabase.instance.database;
+
     final results = await db.rawQuery('''
       SELECT s.id, s.nis, s.name, s.class_id, c.name AS class_name
       FROM students s
@@ -248,6 +282,7 @@ class AuthService {
       WHERE s.nis = ?
       LIMIT 1
     ''', [nis.trim()]);
+
     return results.isEmpty ? null : results.first;
   }
 
@@ -259,21 +294,24 @@ class AuthService {
     required String phone,
     required String password,
   }) async {
+    final cleanPhone = phone.trim();
     final db = await LocalDatabase.instance.database;
+
     final existing = await db.query(
       'users',
       columns: ['id'],
       where: 'phone = ?',
-      whereArgs: [phone.trim()],
+      whereArgs: [cleanPhone],
       limit: 1,
     );
+
     if (existing.isNotEmpty) {
       return 'Nomor HP sudah terdaftar.';
     }
 
     await db.insert('users', {
       'name': name.trim(),
-      'phone': phone.trim(),
+      'phone': cleanPhone,
       'password_hash': hashPassword(password),
       'role': 'guru',
       'identity_number': nipOrNuptk.trim(),
@@ -282,6 +320,9 @@ class AuthService {
       'is_active': 1,
       'created_at': DateTime.now().toIso8601String(),
     });
+
+    await SessionService.instance.saveLastLoginPhone(cleanPhone);
+
     return null;
   }
 
@@ -292,27 +333,33 @@ class AuthService {
     required String password,
     required int studentId,
   }) async {
+    final cleanPhone = phone.trim();
     final db = await LocalDatabase.instance.database;
+
     final existing = await db.query(
       'users',
       columns: ['id'],
       where: 'phone = ?',
-      whereArgs: [phone.trim()],
+      whereArgs: [cleanPhone],
       limit: 1,
     );
+
     if (existing.isNotEmpty) {
       return 'Nomor HP sudah terdaftar.';
     }
 
     await db.insert('users', {
       'name': '${name.trim()} (${relation.trim()})',
-      'phone': phone.trim(),
+      'phone': cleanPhone,
       'password_hash': hashPassword(password),
       'role': 'orang_tua',
       'student_id': studentId,
       'is_active': 1,
       'created_at': DateTime.now().toIso8601String(),
     });
+
+    await SessionService.instance.saveLastLoginPhone(cleanPhone);
+
     return null;
   }
 }

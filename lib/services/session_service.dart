@@ -78,16 +78,68 @@ class SessionService {
 
   static final SessionService instance = SessionService._();
 
+  static const String _lastPhoneKey = 'last_login_phone';
+
   UserSession? _currentUser;
 
   UserSession? get currentUser => _currentUser;
 
   void setSession(UserSession session) {
     _currentUser = session;
+    if (session.phone.trim().isNotEmpty) {
+      saveLastLoginPhone(session.phone.trim());
+    }
   }
 
   void clearSession() {
     _currentUser = null;
+  }
+
+  Future<void> _ensureSettingsTable(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS app_settings (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )
+    ''');
+  }
+
+  Future<void> saveLastLoginPhone(String phone) async {
+    final clean = phone.trim();
+    if (clean.isEmpty) return;
+    try {
+      final db = await LocalDatabase.instance.database;
+      await _ensureSettingsTable(db);
+      await db.insert(
+        'app_settings',
+        {
+          'key': _lastPhoneKey,
+          'value': clean,
+          'updated_at': DateTime.now().toIso8601String(),
+        },
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+    } catch (_) {}
+  }
+
+  Future<String?> getLastLoginPhone() async {
+    try {
+      final db = await LocalDatabase.instance.database;
+      await _ensureSettingsTable(db);
+      final rows = await db.query(
+        'app_settings',
+        columns: ['value'],
+        where: 'key = ?',
+        whereArgs: [_lastPhoneKey],
+        limit: 1,
+      );
+      if (rows.isEmpty) return null;
+      final value = (rows.first['value'] ?? '').toString().trim();
+      return value.isEmpty ? null : value;
+    } catch (_) {
+      return null;
+    }
   }
 
   String hashPassword(String password) {
@@ -126,9 +178,11 @@ class SessionService {
         {
           'name': name.trim(),
           'phone': phone.trim(),
-          'identity_number':
-              identityNumber?.trim().isEmpty == true ? null : identityNumber?.trim(),
-          'position': position?.trim().isEmpty == true ? null : position?.trim(),
+          'identity_number': identityNumber?.trim().isEmpty == true
+              ? null
+              : identityNumber?.trim(),
+          'position':
+              position?.trim().isEmpty == true ? null : position?.trim(),
         },
         where: 'id = ?',
         whereArgs: [user.id],
@@ -141,6 +195,7 @@ class SessionService {
       identityNumber: identityNumber?.trim(),
       position: position?.trim(),
     );
+    await saveLastLoginPhone(phone.trim());
     return null;
   }
 
@@ -207,13 +262,15 @@ class SessionService {
 
     final row = rows.first;
     return NotificationPreferences(
-      newViolationAlert: ((row['new_violation_alert'] as num?)?.toInt() ?? 1) == 1,
+      newViolationAlert:
+          ((row['new_violation_alert'] as num?)?.toInt() ?? 1) == 1,
       spStatusAlert: ((row['sp_status_alert'] as num?)?.toInt() ?? 1) == 1,
       dailyReminder: ((row['daily_reminder'] as num?)?.toInt() ?? 0) == 1,
     );
   }
 
-  Future<void> saveNotificationPreferences(NotificationPreferences prefs) async {
+  Future<void> saveNotificationPreferences(
+      NotificationPreferences prefs) async {
     final user = _currentUser;
     if (user == null) return;
 

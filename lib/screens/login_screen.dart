@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../services/auth_service.dart';
+import '../services/session_service.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -13,6 +14,25 @@ class _LoginScreenState extends State<LoginScreen> {
   final _passwordController = TextEditingController();
   bool _isPasswordVisible = false;
   bool _isLoading = false;
+  List<Map<String, dynamic>> _savedAccounts = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSavedLoginData();
+  }
+
+  Future<void> _loadSavedLoginData() async {
+    final lastPhone = await SessionService.instance.getLastLoginPhone();
+    final accounts = await AuthService.instance.getRegisteredAccounts();
+    if (!mounted) return;
+    setState(() {
+      _savedAccounts = accounts;
+      if (_phoneController.text.trim().isEmpty && lastPhone != null) {
+        _phoneController.text = lastPhone;
+      }
+    });
+  }
 
   @override
   void dispose() {
@@ -23,6 +43,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Future<void> _handleLogin() async {
     if (_isLoading) return;
+    FocusScope.of(context).unfocus();
     setState(() => _isLoading = true);
 
     try {
@@ -215,10 +236,48 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 26),
+                  if (_savedAccounts.isNotEmpty) ...[
+                    const SizedBox(height: 14),
+                    SizedBox(
+                      height: 38,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        itemCount: _savedAccounts.length,
+                        separatorBuilder: (_, __) => const SizedBox(width: 8),
+                        itemBuilder: (context, index) {
+                          final acc = _savedAccounts[index];
+                          final name = (acc['name'] ?? '').toString();
+                          final phone = (acc['phone'] ?? '').toString();
+                          final isSelected =
+                              _phoneController.text.trim() == phone;
+                          return ChoiceChip(
+                            label: Text(
+                              '$name • $phone',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: isSelected
+                                    ? Colors.white
+                                    : const Color(0xFF0C356A),
+                              ),
+                            ),
+                            selected: isSelected,
+                            selectedColor: const Color(0xFF2C7DEB),
+                            backgroundColor: const Color(0xFFEBF3FF),
+                            onSelected: (_) {
+                              setState(() {
+                                _phoneController.text = phone;
+                              });
+                            },
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 22),
                   TextField(
                     controller: _phoneController,
                     keyboardType: TextInputType.phone,
+                    textInputAction: TextInputAction.next,
                     decoration: InputDecoration(
                       hintText: 'Nomor HP (contoh: 081234567890)',
                       hintStyle: TextStyle(
@@ -249,6 +308,8 @@ class _LoginScreenState extends State<LoginScreen> {
                   TextField(
                     controller: _passwordController,
                     obscureText: !_isPasswordVisible,
+                    textInputAction: TextInputAction.done,
+                    onSubmitted: (_) => _handleLogin(),
                     decoration: InputDecoration(
                       hintText: 'Password',
                       hintStyle: TextStyle(
