@@ -1,6 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'package:crypto/crypto.dart';
+import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart';
 import 'local_database.dart';
 
@@ -11,6 +16,7 @@ class UserSession {
   final String role; // 'admin' | 'guru' | 'orang_tua'
   final String? identityNumber;
   final String? position;
+  final String? avatarPath;
   final int? classId;
   final int? studentId;
   final bool isLegacy;
@@ -22,6 +28,7 @@ class UserSession {
     required this.role,
     this.identityNumber,
     this.position,
+    this.avatarPath,
     this.classId,
     this.studentId,
     this.isLegacy = false,
@@ -47,6 +54,8 @@ class UserSession {
     String? phone,
     String? identityNumber,
     String? position,
+    String? avatarPath,
+    bool clearAvatarPath = false,
   }) {
     return UserSession(
       id: id,
@@ -55,6 +64,7 @@ class UserSession {
       role: role,
       identityNumber: identityNumber ?? this.identityNumber,
       position: position ?? this.position,
+      avatarPath: clearAvatarPath ? null : (avatarPath ?? this.avatarPath),
       classId: classId,
       studentId: studentId,
       isLegacy: isLegacy,
@@ -74,14 +84,30 @@ class NotificationPreferences {
   });
 }
 
+class AvatarUploadResult {
+  final bool success;
+  final String? errorMessage;
+  final String? avatarPath;
+
+  const AvatarUploadResult({
+    required this.success,
+    this.errorMessage,
+    this.avatarPath,
+  });
+}
+
 class SessionService {
   SessionService._();
 
   static final SessionService instance = SessionService._();
 
   static const String _lastPhoneKey = 'last_login_phone';
-
   static const String _persistentSessionKey = 'persistent_user_session';
+
+  final ValueNotifier<UserSession?> sessionNotifier =
+      ValueNotifier<UserSession?>(null);
+
+  final ImagePicker _imagePicker = ImagePicker();
 
   UserSession? _currentUser;
 
@@ -89,45 +115,50 @@ class SessionService {
 
   void setSession(UserSession session) {
     _currentUser = session;
-
+    sessionNotifier.value = session;
     if (session.phone.trim().isNotEmpty) {
       unawaited(saveLastLoginPhone(session.phone.trim()));
     }
-
     unawaited(_savePersistentSession(session));
   }
 
   Future<void> clearSession() async {
     _currentUser = null;
+    sessionNotifier.value = null;
     await _deletePersistentSession();
+  }
+
+  Future<void> _ensureSettingsTable(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS app_settings (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )
+    ''');
   }
 
   Future<void> _savePersistentSession(UserSession session) async {
     try {
       final db = await LocalDatabase.instance.database;
       await _ensureSettingsTable(db);
-
-      final data = session.isLegacy
-          ? {
-              'isLegacy': true,
-              'name': session.name,
-              'phone': session.phone,
-              'role': session.role,
-              'identityNumber': session.identityNumber,
-              'position': session.position,
-              'classId': session.classId,
-              'studentId': session.studentId,
-            }
-          : {
-              'isLegacy': false,
-              'id': session.id,
-            };
-
+      final payload = jsonEncode({
+        'id': session.id,
+        'name': session.name,
+        'phone': session.phone,
+        'role': session.role,
+        'identity_number': session.identityNumber,
+        'position': session.position,
+        'avatar_path': session.avatarPath,
+        'class_id': session.classId,
+        'student_id': session.studentId,
+        'is_legacy': session.isLegacy,
+      });
       await db.insert(
         'app_settings',
         {
           'key': _persistentSessionKey,
-          'value': jsonEncode(data),
+          'value': payload,
           'updated_at': DateTime.now().toIso8601String(),
         },
         conflictAlgorithm: ConflictAlgorithm.replace,
@@ -139,7 +170,6 @@ class SessionService {
     try {
       final db = await LocalDatabase.instance.database;
       await _ensureSettingsTable(db);
-
       await db.delete(
         'app_settings',
         where: 'key = ?',
@@ -152,7 +182,6 @@ class SessionService {
     try {
       final db = await LocalDatabase.instance.database;
       await _ensureSettingsTable(db);
-
       final rows = await db.query(
         'app_settings',
         columns: ['value'],
@@ -160,84 +189,76 @@ class SessionService {
         whereArgs: [_persistentSessionKey],
         limit: 1,
       );
-
       if (rows.isEmpty) return null;
 
-      final rawData = jsonDecode(
-        (rows.first['value'] ?? '').toString(),
-      );
+      final raw = (rows.first['value'] ?? '').toString();
+      if (raw.isEmpty) return null;
 
-      if (rawData is! Map<String, dynamic>) {
-        await _deletePersistentSession();
-        return null;
-      }
+      final map = jsonDecode(raw) as Map<String, dynamic>;
+      final id = (map['id'] as num?)?.toInt();
+      final isLegacy = map['is_legacy'] == true;
+      String? avatarPath = map['avatar_path']?.toString();
 
-      if (rawData['isLegacy'] == true) {
-        final user = UserSession(
-          name: (rawData['name'] ?? '').toString(),
-          phone: (rawData['phone'] ?? '').toString(),
-          role: (rawData['role'] ?? '').toString(),
-          identityNumber: rawData['identityNumber']?.toString(),
-          position: rawData['position']?.toString(),
-          classId: (rawData['classId'] as num?)?.toInt(),
-          studentId: (rawData['studentId'] as num?)?.toInt(),
-          isLegacy: true,
+      if (!isLegacy && id != null) {
+        final users = await db.query(
+          'users',
+          columns: [
+            'id',
+            'name',
+            'phone',
+            'role',
+            'identity_number',
+            'position',
+            'avatar_path',
+            'class_id',
+            'student_id',
+            'is_active',
+          ],
+          where: 'id = ? AND is_active = ?',
+          whereArgs: [id, 1],
+          limit: 1,
         );
-
-        _currentUser = user;
-        return user;
+        if (users.isEmpty) {
+          await _deletePersistentSession();
+          return null;
+        }
+        final user = users.first;
+        avatarPath = user['avatar_path']?.toString() ?? avatarPath;
+        final restored = UserSession(
+          id: (user['id'] as num?)?.toInt(),
+          name: (user['name'] ?? '').toString(),
+          phone: (user['phone'] ?? '').toString(),
+          role: (user['role'] ?? '').toString(),
+          identityNumber: user['identity_number']?.toString(),
+          position: user['position']?.toString(),
+          avatarPath: avatarPath,
+          classId: (user['class_id'] as num?)?.toInt(),
+          studentId: (user['student_id'] as num?)?.toInt(),
+          isLegacy: false,
+        );
+        _currentUser = restored;
+        sessionNotifier.value = restored;
+        return restored;
       }
 
-      final userId = (rawData['id'] as num?)?.toInt();
-
-      if (userId == null) {
-        await _deletePersistentSession();
-        return null;
-      }
-
-      final users = await db.query(
-        'users',
-        where: 'id = ? AND is_active = ?',
-        whereArgs: [userId, 1],
-        limit: 1,
+      final restored = UserSession(
+        id: id,
+        name: (map['name'] ?? '').toString(),
+        phone: (map['phone'] ?? '').toString(),
+        role: (map['role'] ?? '').toString(),
+        identityNumber: map['identity_number']?.toString(),
+        position: map['position']?.toString(),
+        avatarPath: avatarPath,
+        classId: (map['class_id'] as num?)?.toInt(),
+        studentId: (map['student_id'] as num?)?.toInt(),
+        isLegacy: isLegacy,
       );
-
-      if (users.isEmpty) {
-        await _deletePersistentSession();
-        return null;
-      }
-
-      final row = users.first;
-
-      final user = UserSession(
-        id: (row['id'] as num?)?.toInt(),
-        name: (row['name'] ?? '').toString(),
-        phone: (row['phone'] ?? '').toString(),
-        role: (row['role'] ?? '').toString(),
-        identityNumber: row['identity_number']?.toString(),
-        position: row['position']?.toString(),
-        classId: (row['class_id'] as num?)?.toInt(),
-        studentId: (row['student_id'] as num?)?.toInt(),
-        isLegacy: false,
-      );
-
-      _currentUser = user;
-      return user;
+      _currentUser = restored;
+      sessionNotifier.value = restored;
+      return restored;
     } catch (_) {
-      await _deletePersistentSession();
-      _currentUser = null;
       return null;
     }
-  }
-
-  Future<void> _ensureSettingsTable(Database db) async {
-    await db.execute('''
-      CREATE TABLE IF NOT EXISTS app_settings (
-        key TEXT PRIMARY KEY,
-        value TEXT NOT NULL,
-        updated_at TEXT NOT NULL
-      )
-    ''');
   }
 
   Future<void> saveLastLoginPhone(String phone) async {
@@ -275,6 +296,94 @@ class SessionService {
     } catch (_) {
       return null;
     }
+  }
+
+  Future<AvatarUploadResult> pickAndSaveAvatar({
+    ImageSource source = ImageSource.gallery,
+  }) async {
+    final user = _currentUser;
+    if (user == null) {
+      return const AvatarUploadResult(
+        success: false,
+        errorMessage: 'Sesi pengguna tidak ditemukan.',
+      );
+    }
+
+    final picked = await _imagePicker.pickImage(
+      source: source,
+      imageQuality: 82,
+      maxWidth: 900,
+    );
+    if (picked == null) {
+      return const AvatarUploadResult(
+        success: false,
+        errorMessage: 'Pemilihan foto dibatalkan.',
+      );
+    }
+
+    final docsDir = await getApplicationDocumentsDirectory();
+    final avatarDir = Directory(p.join(docsDir.path, 'avatars'));
+    if (!await avatarDir.exists()) {
+      await avatarDir.create(recursive: true);
+    }
+
+    final targetPath = p.join(avatarDir.path, '${user.userKey}.jpg');
+    final sourceFile = File(picked.path);
+    final savedFile = await sourceFile.copy(targetPath);
+
+    // Bersihkan cache Image.file lama bila path sama dipakai ulang
+    await FileImage(savedFile).evict();
+
+    if (!user.isLegacy && user.id != null) {
+      final db = await LocalDatabase.instance.database;
+      await db.update(
+        'users',
+        {'avatar_path': savedFile.path},
+        where: 'id = ?',
+        whereArgs: [user.id],
+      );
+    }
+
+    final updated = user.copyWith(avatarPath: savedFile.path);
+    _currentUser = updated;
+    sessionNotifier.value = updated;
+    await _savePersistentSession(updated);
+
+    return AvatarUploadResult(
+      success: true,
+      avatarPath: savedFile.path,
+    );
+  }
+
+  Future<void> removeAvatar() async {
+    final user = _currentUser;
+    if (user == null) return;
+
+    final currentPath = user.avatarPath;
+    if (currentPath != null && currentPath.isNotEmpty) {
+      final file = File(currentPath);
+      if (await file.exists()) {
+        await FileImage(file).evict();
+        try {
+          await file.delete();
+        } catch (_) {}
+      }
+    }
+
+    if (!user.isLegacy && user.id != null) {
+      final db = await LocalDatabase.instance.database;
+      await db.update(
+        'users',
+        {'avatar_path': null},
+        where: 'id = ?',
+        whereArgs: [user.id],
+      );
+    }
+
+    final updated = user.copyWith(clearAvatarPath: true);
+    _currentUser = updated;
+    sessionNotifier.value = updated;
+    await _savePersistentSession(updated);
   }
 
   String hashPassword(String password) {
@@ -324,15 +433,16 @@ class SessionService {
       );
     }
 
-    _currentUser = user.copyWith(
+    final updated = user.copyWith(
       name: name.trim(),
       phone: phone.trim(),
       identityNumber: identityNumber?.trim(),
       position: position?.trim(),
     );
-
+    _currentUser = updated;
+    sessionNotifier.value = updated;
     await saveLastLoginPhone(phone.trim());
-    await _savePersistentSession(_currentUser!);
+    await _savePersistentSession(updated);
     return null;
   }
 

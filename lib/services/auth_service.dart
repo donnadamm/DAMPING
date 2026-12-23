@@ -35,7 +35,7 @@ class AuthService {
 
     return db.query(
       'users',
-      columns: ['id', 'name', 'phone', 'role', 'position'],
+      columns: ['id', 'name', 'phone', 'role', 'position', 'avatar_path'],
       where: 'is_active = ?',
       whereArgs: [1],
       orderBy: 'id DESC',
@@ -103,6 +103,7 @@ class AuthService {
             role: role,
             identityNumber: user['identity_number']?.toString(),
             position: user['position']?.toString(),
+            avatarPath: user['avatar_path']?.toString(),
             classId: (user['class_id'] as num?)?.toInt(),
             studentId: studentId,
             isLegacy: false,
@@ -155,12 +156,16 @@ class AuthService {
           }
         }
 
+        final legacyAvatarPath =
+            (account['avatar_path'] ?? account['avatarPath'])?.toString();
+
         SessionService.instance.setSession(
           UserSession(
             name: (account['nama'] ?? '').toString(),
             phone: trimmedPhone,
             role: normalizedRole,
             position: rawRole.startsWith('Guru') ? rawRole : null,
+            avatarPath: legacyAvatarPath,
             studentId: legacyStudentId,
             isLegacy: true,
           ),
