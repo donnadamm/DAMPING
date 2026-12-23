@@ -7,167 +7,313 @@ import '../services/auth_service.dart';
 class RegisterTypeScreen extends StatelessWidget {
   const RegisterTypeScreen({super.key});
 
+  static const Color _primaryBlue = Color(0xFF246BCE);
+  static const Color _deepBlue = Color(0xFF163B75);
+  static const Color _warmOrange = Color(0xFFEA580C);
+  static const Color _bgColor = Color(0xFFF5F8FC);
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: _bgColor,
       appBar: AppBar(
         title: const Text(
           'Pilih Jenis Akun',
-          style: TextStyle(fontWeight: FontWeight.w600),
+          style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
         ),
-        backgroundColor: const Color(0xFF246BCE),
-        foregroundColor: Colors.white,
+        centerTitle: true,
+        backgroundColor: Colors.transparent,
+        foregroundColor: _deepBlue,
         elevation: 0,
       ),
-      body: Stack(
-        children: [
-          Positioned(
-            top: -60,
-            right: -40,
-            child: Container(
-              width: 180,
-              height: 180,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: const Color(0xFFE8F1FF).withValues(alpha: 0.7),
-              ),
-            ),
-          ),
-          Positioned(
-            bottom: -50,
-            left: -50,
-            child: Container(
-              width: 200,
-              height: 200,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: const Color(0xFFE3EEFF).withValues(alpha: 0.5),
-              ),
-            ),
-          ),
-          SafeArea(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const SizedBox(height: 16),
-                  const Icon(
-                    Icons.app_registration_rounded,
-                    size: 76,
-                    color: Color(0xFF246BCE),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 10, 20, 28),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 440),
+              child: TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0.0, end: 1.0),
+                duration: const Duration(milliseconds: 360),
+                curve: Curves.easeOutCubic,
+                builder: (context, value, child) => Opacity(
+                  opacity: value,
+                  child: Transform.translate(
+                    offset: Offset(0, 14 * (1 - value)),
+                    child: child,
                   ),
-                  const SizedBox(height: 16),
-                  const Text(
-                    'Daftar Sebagai',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.w900,
-                      color: Color(0xFF0D2B5B),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const SizedBox(height: 8),
+                    Center(
+                      child: Container(
+                        width: 96,
+                        height: 96,
+                        padding: const EdgeInsets.all(6),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: const Color(0xFFE2E8F0),
+                            width: 1.5,
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: _deepBlue.withValues(alpha: 0.08),
+                              blurRadius: 22,
+                              offset: const Offset(0, 8),
+                            ),
+                          ],
+                        ),
+                        child: ClipOval(
+                          child: Image.asset(
+                            'assets/images/android_fg.jpg',
+                            fit: BoxFit.cover,
+                            errorBuilder: (context, error, stackTrace) =>
+                                const Icon(
+                              Icons.school_rounded,
+                              size: 40,
+                              color: _primaryBlue,
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'Pilih jenis akun yang sesuai dengan peran Anda di sekolah.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: Colors.black54, fontSize: 14),
-                  ),
-                  const SizedBox(height: 36),
-                  _buildRoleCard(
-                    title: 'Orang Tua / Wali',
-                    subtitle: 'Pantau pelanggaran dan informasi anak',
-                    icon: Icons.family_restroom,
-                    isParent: true,
-                    onTap: () => Navigator.pushNamed(context, '/register_parent'),
-                  ),
-                  const SizedBox(height: 16),
-                  _buildRoleCard(
-                    title: 'Guru / Staf',
-                    subtitle: 'Catat, pantau, dan kelola pembinaan siswa',
-                    icon: Icons.school,
-                    isParent: false,
-                    onTap: () => Navigator.pushNamed(context, '/register_guru'),
-                  ),
-                ],
+                    const SizedBox(height: 22),
+                    const Text(
+                      'Daftar Sebagai',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 23,
+                        fontWeight: FontWeight.w800,
+                        color: _deepBlue,
+                        letterSpacing: -0.3,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'Pilih jenis akun yang sesuai dengan peran Anda di sekolah.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        color: Color(0xFF64748B),
+                        height: 1.45,
+                      ),
+                    ),
+                    const SizedBox(height: 28),
+                    _RoleSelectionCard(
+                      title: 'Orang Tua / Wali',
+                      subtitle:
+                          'Pantau pelanggaran, poin, dan informasi anak secara langsung.',
+                      icon: Icons.family_restroom_rounded,
+                      accentColor: _warmOrange,
+                      accentBg: const Color(0xFFFFF7ED),
+                      badgeText: 'Wali Siswa',
+                      onTap: () =>
+                          Navigator.pushNamed(context, '/register_parent'),
+                    ),
+                    const SizedBox(height: 14),
+                    _RoleSelectionCard(
+                      title: 'Guru / Staf',
+                      subtitle:
+                          'Catat, pantau, dan kelola pembinaan kedisiplinan siswa.',
+                      icon: Icons.school_rounded,
+                      accentColor: _primaryBlue,
+                      accentBg: const Color(0xFFEFF6FF),
+                      badgeText: 'Pendidik',
+                      onTap: () =>
+                          Navigator.pushNamed(context, '/register_guru'),
+                    ),
+                    const SizedBox(height: 28),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Text(
+                          'Sudah punya akun? ',
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            color: Color(0xFF64748B),
+                          ),
+                        ),
+                        GestureDetector(
+                          onTap: () => Navigator.pop(context),
+                          child: const Text(
+                            'Masuk',
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w700,
+                              color: _primaryBlue,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
-        ],
+        ),
       ),
     );
   }
+}
 
-  Widget _buildRoleCard({
-    required String title,
-    required String subtitle,
-    required IconData icon,
-    required bool isParent,
-    required VoidCallback onTap,
-  }) {
-    const blue = Color(0xFF246BCE);
-    final foreground = isParent ? const Color(0xFF0D2B5B) : Colors.white;
+class _RoleSelectionCard extends StatefulWidget {
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  final Color accentColor;
+  final Color accentBg;
+  final String badgeText;
+  final VoidCallback onTap;
 
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          color: isParent ? Colors.white : blue,
-          borderRadius: BorderRadius.circular(16),
-          border: isParent ? Border.all(color: blue, width: 1.5) : null,
-          boxShadow: [
-            BoxShadow(
-              color: blue.withValues(alpha: isParent ? 0.1 : 0.25),
-              blurRadius: 10,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: isParent
-                    ? const Color(0xFFE8F1FF)
-                    : Colors.white.withValues(alpha: 0.2),
-                shape: BoxShape.circle,
+  const _RoleSelectionCard({
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+    required this.accentColor,
+    required this.accentBg,
+    required this.badgeText,
+    required this.onTap,
+  });
+
+  @override
+  State<_RoleSelectionCard> createState() => _RoleSelectionCardState();
+}
+
+class _RoleSelectionCardState extends State<_RoleSelectionCard> {
+  bool _isHovered = false;
+  bool _isPressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final active = _isHovered || _isPressed;
+
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _isHovered = true),
+      onExit: (_) => setState(() => _isHovered = false),
+      child: GestureDetector(
+        onTapDown: (_) => setState(() => _isPressed = true),
+        onTapUp: (_) {
+          setState(() => _isPressed = false);
+          widget.onTap();
+        },
+        onTapCancel: () => setState(() => _isPressed = false),
+        child: AnimatedScale(
+          scale: _isPressed ? 0.97 : 1.0,
+          duration: const Duration(milliseconds: 110),
+          curve: Curves.easeOut,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            curve: Curves.easeOutCubic,
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                color: active
+                    ? widget.accentColor.withValues(alpha: 0.65)
+                    : const Color(0xFFE2E8F0),
+                width: active ? 1.5 : 1.1,
               ),
-              child: Icon(icon, color: isParent ? blue : Colors.white, size: 28),
+              boxShadow: [
+                BoxShadow(
+                  color: active
+                      ? widget.accentColor.withValues(alpha: 0.14)
+                      : const Color(0xFF0F172A).withValues(alpha: 0.04),
+                  blurRadius: active ? 20 : 12,
+                  offset: const Offset(0, 6),
+                ),
+              ],
             ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: foreground,
-                    ),
+            child: Row(
+              children: [
+                Container(
+                  width: 54,
+                  height: 54,
+                  decoration: BoxDecoration(
+                    color: widget.accentBg,
+                    borderRadius: BorderRadius.circular(16),
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    subtitle,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: isParent ? Colors.black54 : Colors.white70,
-                    ),
+                  child: Icon(
+                    widget.icon,
+                    color: widget.accentColor,
+                    size: 27,
                   ),
-                ],
-              ),
+                ),
+                const SizedBox(width: 15),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              widget.title,
+                              style: const TextStyle(
+                                fontSize: 15.5,
+                                fontWeight: FontWeight.w700,
+                                color: Color(0xFF163B75),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: widget.accentBg,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              widget.badgeText,
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                color: widget.accentColor,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 5),
+                      Text(
+                        widget.subtitle,
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          height: 1.4,
+                          color: Color(0xFF64748B),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  width: 30,
+                  height: 30,
+                  decoration: BoxDecoration(
+                    color:
+                        active ? widget.accentColor : const Color(0xFFF1F5F9),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    Icons.arrow_forward_ios_rounded,
+                    size: 13,
+                    color: active ? Colors.white : const Color(0xFF64748B),
+                  ),
+                ),
+              ],
             ),
-            Icon(
-              Icons.arrow_forward_ios_rounded,
-              color: isParent ? blue : Colors.white,
-              size: 16,
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -193,7 +339,7 @@ class _RegisterGuruScreenState extends State<RegisterGuruScreen> {
 
   String _selectedJabatan = 'Guru Mata Pelajaran';
   int? _selectedClassId;
-  List<Map<String, dynamic>> _classes = [];
+  List<Map<String, Object?>> _classes = [];
 
   bool _isSaving = false;
   bool _obscurePassword = true;
@@ -438,8 +584,8 @@ class _RegisterParentScreenState extends State<RegisterParentScreen> {
   final _confirmController = TextEditingController();
 
   String _hubungan = 'Ibu';
-  List<Map<String, dynamic>> _classes = [];
-  List<Map<String, dynamic>> _students = [];
+  List<Map<String, Object?>> _classes = [];
+  List<Map<String, Object?>> _students = [];
   int? _selectedClassId;
   int? _selectedStudentId;
 
