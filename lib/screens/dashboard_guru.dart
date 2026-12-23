@@ -6,6 +6,7 @@ import 'notifikasi_screen.dart';
 import 'pelanggaran_screen.dart';
 import 'profil_guru_screen.dart';
 import 'rekap_guru_screen.dart';
+import '../widgets/user_avatar.dart';
 import '../widgets/damping_bottom_nav.dart';
 
 class DashboardGuruScreen extends StatefulWidget {
@@ -244,14 +245,20 @@ class _BerandaGuruContentState extends State<_BerandaGuruContent> {
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const CircleAvatar(
-                          radius: 26,
-                          backgroundColor: Colors.white,
-                          child: Icon(
-                            Icons.person_rounded,
-                            size: 30,
-                            color: _primaryBlue,
-                          ),
+                        ValueListenableBuilder<UserSession?>(
+                          valueListenable:
+                              SessionService.instance.sessionNotifier,
+                          builder: (context, session, _) {
+                            final user =
+                                session ?? SessionService.instance.currentUser;
+
+                            return UserAvatar(
+                              name: user?.name ?? 'Guru',
+                              avatarPath: user?.avatarPath,
+                              size: 52,
+                              borderColor: Colors.white,
+                            );
+                          },
                         ),
                         const SizedBox(width: 14),
                         Expanded(

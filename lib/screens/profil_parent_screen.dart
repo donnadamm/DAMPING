@@ -5,6 +5,7 @@ import '../services/violation_service.dart';
 import 'login_screen.dart';
 import 'notifikasi_parent_screen.dart';
 import '../widgets/exit_confirm_wrapper.dart';
+import '../widgets/profile_avatar_editor.dart';
 
 class ProfilParentScreen extends StatefulWidget {
   const ProfilParentScreen({super.key});
@@ -133,14 +134,8 @@ class _ProfilParentScreenState extends State<ProfilParentScreen> {
               ),
               child: Row(
                 children: [
-                  const CircleAvatar(
-                    radius: 35,
-                    backgroundColor: Colors.white,
-                    child: Icon(
-                      Icons.family_restroom_rounded,
-                      size: 36,
-                      color: Color(0xFF2C7DEB),
-                    ),
+                  const ProfileAvatarEditor(
+                    size: 70,
                   ),
                   const SizedBox(width: 16),
                   Expanded(
@@ -397,16 +392,9 @@ class _ProfilParentScreenState extends State<ProfilParentScreen> {
                         );
 
                         SessionService.instance.setSession(
-                          UserSession(
-                            id: user.id,
+                          user.copyWith(
                             name: newName,
                             phone: newPhone,
-                            role: user.role,
-                            identityNumber: user.identityNumber,
-                            position: user.position,
-                            classId: user.classId,
-                            studentId: user.studentId,
-                            isLegacy: user.isLegacy,
                           ),
                         );
                       }

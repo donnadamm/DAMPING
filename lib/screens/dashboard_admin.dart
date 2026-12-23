@@ -10,6 +10,7 @@ import 'notifikasi_screen.dart';
 import 'pelanggaran_screen.dart';
 import 'pengaturan_screen.dart';
 import 'profil_admin_screen.dart';
+import '../widgets/profile_avatar_editor.dart';
 import 'rekap_screen.dart';
 
 class DashboardAdminScreen extends StatefulWidget {
@@ -637,14 +638,8 @@ class _BerandaAdminContentState extends State<_BerandaAdminContent> {
                   ),
                   child: Row(
                     children: [
-                      const CircleAvatar(
-                        radius: 26,
-                        backgroundColor: Colors.white,
-                        child: Icon(
-                          Icons.person,
-                          size: 28,
-                          color: primaryBlue,
-                        ),
+                      const ProfileAvatarEditor(
+                        size: 90,
                       ),
                       const SizedBox(width: 14),
                       Expanded(

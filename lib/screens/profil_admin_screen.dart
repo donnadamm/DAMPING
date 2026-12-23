@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../services/local_database.dart';
 import '../services/session_service.dart';
+import '../widgets/profile_avatar_editor.dart';
 import 'login_screen.dart';
 import '../widgets/exit_confirm_wrapper.dart';
 
@@ -76,11 +77,8 @@ class _ProfilAdminScreenState extends State<ProfilAdminScreen> {
               ),
               child: Column(
                 children: [
-                  const CircleAvatar(
-                    radius: 45,
-                    backgroundColor: Colors.white,
-                    child:
-                        Icon(Icons.person, size: 50, color: Color(0xFF2C7DEB)),
+                  const ProfileAvatarEditor(
+                    size: 90,
                   ),
                   const SizedBox(height: 16),
                   Text(
@@ -311,6 +309,7 @@ class _ProfilAdminScreenState extends State<ProfilAdminScreen> {
                             role: user.role,
                             identityNumber: user.identityNumber,
                             position: user.position,
+                            avatarPath: user.avatarPath,
                             classId: user.classId,
                             studentId: user.studentId,
                             isLegacy: user.isLegacy,

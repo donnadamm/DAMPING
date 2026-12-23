@@ -3,6 +3,7 @@ import 'login_screen.dart';
 import '../services/auth_service.dart';
 import '../services/local_database.dart';
 import '../services/session_service.dart';
+import '../widgets/profile_avatar_editor.dart';
 import '../widgets/exit_confirm_wrapper.dart';
 
 class ProfilGuruScreen extends StatefulWidget {
@@ -131,14 +132,8 @@ class _ProfilGuruScreenState extends State<ProfilGuruScreen> {
                       ),
                       child: Column(
                         children: [
-                          const CircleAvatar(
-                            radius: 45,
-                            backgroundColor: Colors.white,
-                            child: Icon(
-                              Icons.person,
-                              size: 50,
-                              color: _primaryBlue,
-                            ),
+                          const ProfileAvatarEditor(
+                            size: 90,
                           ),
                           const SizedBox(height: 16),
                           Text(
@@ -452,6 +447,19 @@ class _ProfilGuruScreenState extends State<ProfilGuruScreen> {
                               'identity_number': newNip.isEmpty ? null : newNip,
                             },
                           );
+
+                          final currentUser =
+                              SessionService.instance.currentUser;
+
+                          if (currentUser != null) {
+                            SessionService.instance.setSession(
+                              currentUser.copyWith(
+                                name: newNama,
+                                phone: newHp,
+                                identityNumber: newNip.isEmpty ? null : newNip,
+                              ),
+                            );
+                          }
                         }
 
                         if (!mounted || !ctx.mounted) return;

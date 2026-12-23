@@ -9,6 +9,7 @@ import 'detail_parent_alert_screen.dart';
 import 'notifikasi_parent_screen.dart';
 import 'profil_parent_screen.dart';
 import 'riwayat_parent_screen.dart';
+import '../widgets/user_avatar.dart';
 import '../widgets/damping_bottom_nav.dart';
 
 class DashboardParentScreen extends StatefulWidget {
@@ -263,14 +264,18 @@ class _BerandaParentContentState extends State<_BerandaParentContent> {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              const CircleAvatar(
-                radius: 24,
-                backgroundColor: Colors.white,
-                child: Icon(
-                  Icons.family_restroom_rounded,
-                  color: _primaryBlue,
-                  size: 26,
-                ),
+              ValueListenableBuilder<UserSession?>(
+                valueListenable: SessionService.instance.sessionNotifier,
+                builder: (context, session, _) {
+                  final user = session ?? SessionService.instance.currentUser;
+
+                  return UserAvatar(
+                    name: user?.name ?? 'Orang Tua',
+                    avatarPath: user?.avatarPath,
+                    size: 48,
+                    borderColor: Colors.white,
+                  );
+                },
               ),
               const SizedBox(width: 14),
               Expanded(

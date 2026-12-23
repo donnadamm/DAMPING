@@ -15,6 +15,8 @@ class _SplashScreenState extends State<SplashScreen>
   late final Animation<double> _fadeAnimation;
   late final Animation<double> _scaleAnimation;
   Timer? _navigationTimer;
+  bool _hasNavigated = false;
+  Future<UserSession?>? _restoreFuture;
 
   static const Color _titleNavy = Color(0xFF0A3977);
 
@@ -44,18 +46,30 @@ class _SplashScreenState extends State<SplashScreen>
 
     _controller.forward();
 
+    // Mulai restore sesi paralel agar tidak menambah jeda setelah timer habis
+    _restoreFuture = SessionService.instance.restoreSession();
+
     _navigationTimer = Timer(
       const Duration(milliseconds: 1400),
       () {
-        _navigateAfterSplash();
+        unawaited(_navigateAfterSplash());
       },
     );
   }
 
   Future<void> _navigateAfterSplash() async {
-    final user = await SessionService.instance.restoreSession();
+    if (_hasNavigated || !mounted) return;
 
-    if (!mounted) return;
+    UserSession? user;
+    try {
+      user = await (_restoreFuture ?? SessionService.instance.restoreSession())
+          .timeout(const Duration(seconds: 3));
+    } catch (_) {
+      user = SessionService.instance.currentUser;
+    }
+
+    if (_hasNavigated || !mounted) return;
+    _hasNavigated = true;
 
     final route = switch (user?.role) {
       'admin' => '/dashboard_admin',
